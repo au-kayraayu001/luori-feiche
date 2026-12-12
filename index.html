@@ -6175,15 +6175,16 @@ const Save = {
       if (!good) this.backup(s);
       else this.seen = this.d.stamp || 0;
     }
+    this.snap();
     this.probe();
   },
   backup(raw) {
     // keep an exact copy of a save this version cannot read (a newer version, or a damaged one) before anything new is written
     let ok = false;
     try { const k = SAVE_KEY + '.backup', old = localStorage.getItem(k); if (old === raw) ok = true; else { const kk = old ? k + '.' + Date.now() : k; localStorage.setItem(kk, raw); ok = localStorage.getItem(kk) === raw; } } catch (e) { ok = false; }
-    this.restored = 1; if (!ok) { this.readonly = true; this.ok = false; }
+    this.restored = 1; if (!ok) { this.readonly = true; this.ok = false; this._raw = raw; } else if (this.readonly) { this.readonly = false; this._raw = null; }
   },
-  probe() { try { const k = SAVE_KEY + '.probe'; localStorage.setItem(k, 'x'.repeat(24000)); localStorage.removeItem(k); } catch (e) { this.ok = false; this.full = true; try { localStorage.removeItem(SAVE_KEY + '.probe'); } catch (x) { /* ignore */ } } },
+  probe() { try { const k = SAVE_KEY + '.probe'; localStorage.setItem(k, 'x'.repeat(24000)); localStorage.removeItem(k); this.full = false; } catch (e) { this.full = true; try { localStorage.removeItem(SAVE_KEY + '.probe'); } catch (x) { /* ignore */ } } },
   adopt(o) { const keep = { set: this.d.set, name: this.d.name, car: this.d.car, paint: this.d.paint, seen: this.d.seen }; if (this.merge(o) !== false) { Object.assign(this.d, keep); this.seen = o.stamp || 0; } },
   merge(o) {
     if (!o || typeof o !== 'object' || o.v !== 1) return false;
@@ -6207,7 +6208,7 @@ const Save = {
     if (!(d.credits >= 0)) d.credits = 0; d.credits = Math.floor(d.credits);
     if (!(d.open >= 0)) d.open = 0;
     const S = d.set, one = (k, ok, def) => { if (S[k] != null && !ok.includes(S[k])) S[k] = def; };
-    one('ctrl', ['wheel', 'half', 'tilt'], 'wheel'); one('cam', ['fixed', 'steady', 'tight'], 'fixed'); one('diff', ['easy', 'mid', 'pro'], 'easy');
+    one('ctrl', ['wheel', 'half', 'tilt'], 'wheel'); if (S.cam === 'steady') S.cam = 'chase'; one('cam', ['fixed', 'chase', 'tight'], 'fixed'); one('diff', ['easy', 'mid', 'pro'], 'easy');
     if (!(S.vol >= 0 && S.vol <= 1)) S.vol = 0.8;
     if (S.keys != null && typeof S.keys !== 'object') delete S.keys;
     if (d.keys != null && (typeof d.keys !== 'object' || Array.isArray(d.keys))) delete d.keys;
@@ -6222,11 +6223,32 @@ const Save = {
       try { for (const s of STAGES) localStorage.removeItem(GHOST_KEY + s.id); localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { /* ignore */ }
     }
   },
+  snap() { try { this.base = JSON.parse(JSON.stringify(this.d)); } catch (e) { this.base = null; } },
+  clean(o) { const keep = this.d; let T = null; try { if (this.merge(o) !== false) T = this.d; } catch (e) { T = null; } this.d = keep; return T; },
+  merge3(B, M, T) {
+    // B = last state both pages agreed on, M = this page, T = what another page wrote since
+    B = B || defaultSave(); const R = JSON.parse(JSON.stringify(T));
+    const mine = (k) => JSON.stringify(M[k]) !== JSON.stringify(B[k]);
+    for (const k of ['set', 'keys', 'name', 'car', 'thanks']) if (mine(k)) R[k] = M[k];
+    for (const k of ['paint', 'seen', 'owned']) { R[k] = Object.assign({}, T[k] || {}); for (const j in (M[k] || {})) if (JSON.stringify((M[k] || {})[j]) !== JSON.stringify((B[k] || {})[j])) R[k][j] = M[k][j]; }
+    R.best = Object.assign({}, T.best); for (const id in M.best) { const a = M.best[id], b = R.best[id]; if (!b || a.t < b.t) R.best[id] = a; }
+    let overlap = 0;
+    R.paidMedal = Object.assign({}, T.paidMedal);
+    for (const id in M.paidMedal) { const m = M.paidMedal[id] || 0, t = (T.paidMedal || {})[id] || 0, b = (B.paidMedal || {})[id] || 0; R.paidMedal[id] = Math.max(m, t); if (m > b && t > b) overlap += MEDAL_PAY[Math.min(m, t)] - MEDAL_PAY[b]; }
+    const rp = (x) => (x >= 1 && x <= 8 ? RALLY_PAY[x - 1] : 0);
+    R.paidRally = Object.assign({}, T.paidRally);
+    for (const id in M.paidRally) { const m = M.paidRally[id] || 9, t = (T.paidRally || {})[id] || 9, b = (B.paidRally || {})[id] || 9; R.paidRally[id] = Math.min(m, t); if (m < b && t < b) overlap += rp(Math.max(m, t)) - rp(b); }
+    R.credits = Math.max(0, (T.credits || 0) + ((M.credits || 0) - (B.credits || 0)) - overlap);
+    R.stats = Object.assign({}, T.stats); for (const j in (M.stats || {})) { const m = M.stats[j], b = (B.stats || {})[j]; if (typeof m === 'number' && typeof b === 'number') R.stats[j] = (typeof T.stats[j] === 'number' ? T.stats[j] : 0) + (m - b); else if (mine('stats') && JSON.stringify(m) !== JSON.stringify(b)) R.stats[j] = m; }
+    R.open = Math.max(M.open || 0, T.open || 0);
+    return R;
+  },
   store() {
-    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 1 && (o.stamp || 0) > (this.seen || 0) && o.stats && (o.stats.runs || 0) > ((this.d.stats && this.d.stats.runs) || 0)) this.adopt(o); } } catch (e) { /* unreadable: handled by load() */ }
+    try { const raw = localStorage.getItem(SAVE_KEY); if (raw && !this.readonly) { const o = JSON.parse(raw); if (o && o.v === 1 && (o.stamp || 0) > (this.seen || 0)) { const T = this.clean(o); if (T) { this.d = this.merge3(this.base, this.d, T); this.seen = o.stamp || 0; } } } } catch (e) { /* unreadable: handled by load() */ }
     this.d.stamp = Date.now();
+    if (this.readonly && this._raw) this.backup(this._raw);
     if (this.readonly) { this.ok = false; this.dirty = true; if (this.cloud) this.cloud.push(); return; }
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.d)); this.ok = true; this.full = false; this.dirty = false; this.seen = this.d.stamp; } catch (e) { this.ok = false; this.dirty = true; }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.d)); this.ok = true; this.dirty = false; this.seen = this.d.stamp; this.snap(); if (this.full) this.probe(); } catch (e) { this.ok = false; this.dirty = true; }
     if (this.cloud) this.cloud.push();
   },
   ghost(id) { try { const s = localStorage.getItem(GHOST_KEY + id); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
@@ -6808,7 +6830,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<p><span class="ln">' + CARS.length + ' 台赛车、' + COUNTRIES.length + ' 个赛地、' + STAGES.length + ' 个赛段</span><span class="ln">每一脚油门，都向落日出发</span></p></div><button class="tshare" data-a="tposter" aria-label="分享游戏"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>' +
         '<div class="tmenu"><button class="btn go" data-a="drive" data-v="' + ns.id + '">' + (drove ? '继续比赛' : '开始比赛') + '</button>' +
         '<div class="row"><button class="btn sm" data-a="rallies">赛事</button><button class="btn sm" data-a="garage">车库</button><button class="btn sm" data-a="settings">设置</button><button class="btn sm" data-a="guide">玩法</button></div>' +
-        '<div class="tstat"><span><b>' + drove + '</b>/' + STAGES.length + ' 个赛段</span><span><b>' + mc.n + '</b> 枚奖牌</span><span><b>' + fmtCr(Save.d.credits) + '</b> 金币</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">这个浏览器禁止了存档</span>') + '<span class="byl">by 独立开发者<br class="lpbr">@阿鱼ayu_</span><span class="lpcredit">by 独立制作人@阿鱼ayu_</span></div></div>' + (Save.ok ? '' : '<div class="savewarn">' + (Save.readonly ? '存储空间不够，旧存档已原样保留，这次的进度不会保存' : Save.full ? '浏览器存储空间满了，进度可能存不上，关掉页面后成绩会丢失' : '这个浏览器不让保存进度（比如无痕模式），关掉页面后成绩会丢失') + '</div>') + '</section>';
+        '<div class="tstat"><span><b>' + drove + '</b>/' + STAGES.length + ' 个赛段</span><span><b>' + mc.n + '</b> 枚奖牌</span><span><b>' + fmtCr(Save.d.credits) + '</b> 金币</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">这个浏览器禁止了存档</span>') + '<span class="byl">by 独立开发者<br class="lpbr">@阿鱼ayu_</span><span class="lpcredit">by 独立制作人@阿鱼ayu_</span></div></div>' + (Save.ok && !Save.full ? '' : '<div class="savewarn">' + (Save.readonly ? '存储空间不够：旧存档已原样保留，新进度先不保存。清理浏览器空间后，下一次结算会自动补存' : Save.full ? '浏览器存储空间快满了，进度可能存不上。清理浏览器空间后会自动恢复保存' : '这个浏览器不让保存进度（比如无痕模式），关掉页面后成绩会丢失') + '</div>') + '</section>';
     },
     rallies() {
       const sb = seasonBoard();
@@ -6870,7 +6892,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.1.1-d3 · 调试版</p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.1.1-d4 · 调试版</p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -6938,7 +6960,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       const st = G.W.stage, c = st.country, mt = medalTimes(st);
       const medalChip = o.medal ? '<span class="chip ' + ['', 'bronze', 'silver', 'gold'][o.medal] + '">' + MEDAL_NAMES[o.medal] + '</span>' : '<span class="chip">无奖牌 · 铜牌线 ' + fmtTime(mt[0]) + '</span>';
       const delta = o.prev == null ? '<span class="chip good">首次完成</span>' : o.newBest ? '<span class="chip good">新纪录 ' + fmtDelta(o.t - o.prev) + '</span>' : '<span class="chip bad">比最好成绩慢 ' + fmtDelta(o.t - o.prev).slice(1) + ' 秒</span>';
-      let news = o.saveFail ? '<div class="news savefail"><b>这次成绩没能存下来</b><span>' + (Save.readonly ? '存储空间不够，旧存档已原样保留。' : '浏览器存储空间满了，或者不让保存（比如无痕模式）。') + '别关这个页面，再跑一段时会自动重试。</span></div>' : '';
+      let news = o.saveFail ? '<div class="news savefail"><b>这次成绩没能存下来</b><span>' + (Save.readonly ? '存储空间不够，旧存档已原样保留。清理浏览器空间后别关这个页面，下一次结算会自动补存。' : Save.full ? '浏览器存储空间满了。清理空间后别关这个页面，下一次结算会自动补存。' : '这个浏览器不让保存进度（比如无痕模式），关掉页面后成绩会丢失。') + '</span></div>' : '';
       if (o.rallyJust) news += '<div class="news">' + c.rally + ' 总成绩：第 ' + o.rallyPos + ' 名 / 8。' + (o.unlockedNext ? COUNTRIES[st.ci + 1].name + '已解锁。' : (o.rallyPos > UNLOCK_POS && st.ci + 1 < COUNTRIES.length ? '需要前 ' + UNLOCK_POS + ' 名才能解锁' + COUNTRIES[st.ci + 1].name + '。' : '')) + '</div>';
       else if (o.unlockedNext) news += '<div class="news">你升到了第 ' + o.rallyPos + ' 名。' + COUNTRIES[st.ci + 1].name + '已解锁。</div>';
       if (o.champion) news += '<div class="news">你是落日飞车的总冠军！</div>';
@@ -7077,9 +7099,9 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     results() { const cv = $('rcarimg'); if (cv && G.run && G.run.car) drawCar(cv, G.run.car.spec.id, Save.d.paint[G.run.car.spec.id] || 0, 0); },
     poster() { const pv = document.documentElement.dataset.ui === 'pp', pb = set().pbg || 'scene', ld = $('pvload'), im0 = $('posterimg'), dl0 = $('posterdl');
       document.querySelectorAll('.pvpick button').forEach(b => b.classList.toggle('on', b.dataset.v === pb));
-      if (ld) { ld.hidden = false; ld.classList.toggle('pv', pv); } if (im0) im0.hidden = true; document.querySelectorAll('.pvhint').forEach(e => e.hidden = true); if (dl0) { dl0.classList.add('wait'); dl0.removeAttribute('href'); }
+      if (ld) { if (ld.classList.contains('fail')) { ld.classList.remove('fail'); if (ld.dataset.orig) ld.innerHTML = ld.dataset.orig; } ld.hidden = false; ld.classList.toggle('pv', pv); } if (im0) im0.hidden = true; document.querySelectorAll('.pvhint').forEach(e => e.hidden = true); if (dl0) { dl0.classList.add('wait'); dl0.removeAttribute('href'); }
       const tk = (this._pt = (this._pt || 0) + 1);
-      const fail = () => { if (tk !== this._pt) return; const l = $('pvload'); if (l) { l.hidden = false; l.classList.add('fail'); l.innerHTML = '<span>海报没生成出来</span><button class="btn sm" data-a="pvretry">再试一次</button>'; } };
+      const fail = () => { if (tk !== this._pt) return; const l = $('pvload'); if (l) { if (!l.dataset.orig) l.dataset.orig = l.innerHTML; l.hidden = false; l.classList.add('fail'); l.innerHTML = '<span>海报没生成出来</span><button class="btn sm" data-a="pvretry">再试一次</button>'; } };
       clearTimeout(this._pto); this._pto = setTimeout(() => { if (tk === this._pt && $('pvload') && !$('pvload').hidden && !$('pvload').classList.contains('fail')) fail(); }, 15000);
       (pv ? makePosterV() : makePoster()).catch(() => { fail(); return null; }).then(u => { if (!u) return; if (tk !== this._pt) return; const im = $('posterimg'); if ($('pvload')) $('pvload').hidden = true; if ($('posterdl')) $('posterdl').classList.remove('wait'); document.querySelectorAll('.pvhint').forEach(e => e.hidden = false); if (im) { im.hidden = false; im.src = u; $('posterdl').href = u; im.classList.toggle('pv', pv); im.onclick = () => posterView(u); } }); },
     guide() { guideTopic(guideT || 'hi'); },
@@ -7191,7 +7213,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
   function startStage(id) {
     G.popT = 0; G.lowT = 0;
     if (G._tutStart) G._tutStart = 0; else { G.practice = null; tutHide(); }
-    if (touchMode && (set().ctrl || 'wheel') === 'tilt' && !G.tiltFail) setTimeout(() => { if (G.state === 'race' && !(G.tiltSeen && performance.now() - G.tiltSeen < 2000)) { G.tiltFail = 1; applySettings(); toast('读不到重力感应，先换成方向盘'); } }, 9000);
+    tiltGuard(4000);
     const st = STAGE_BY_ID[id];
     lastStage = st; results = null;
     show(''); $('hud').hidden = true;
@@ -7224,8 +7246,10 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
   function hudCar() { const id = G.run && G.run.car && !G.attract ? G.run.car.spec.id : Save.d.car, c = CAR_BY_ID[id]; if (!c || !$('h-carname')) return; $('h-carname').textContent = c.name; $('h-carhp').textContent = c.info ? c.info.hp + ' 马力' : ''; drawCar($('h-carimg'), id, Save.d.paint[id] || 0, -0.6); }
   function tiltNo(msg) { set().ctrl = 'wheel'; G.tiltFail = 0; Save.store(); applySettings(); if (screen === 'pctrl' || screen === 'settings' || screen === 'help') show(screen, showArg); toast(msg); }
   function tiltWatch() { const t0 = performance.now(); clearTimeout(G._tiltW); G._tiltW = setTimeout(() => { if ((set().ctrl || 'wheel') === 'tilt' && !(G.tiltSeen && G.tiltSeen > t0)) tiltNo('读不到重力感应，先换回方向盘'); }, 2500); }
+  function tiltGuard(ms) { clearTimeout(G._tiltG); if (!touchMode || (set().ctrl || 'wheel') !== 'tilt' || G.tiltFail) return; const t0 = performance.now(); G._tiltG = setTimeout(() => { if ((set().ctrl || 'wheel') !== 'tilt' || G.tiltFail || !G.W || G.attract) return; if (!(G.tiltSeen && G.tiltSeen > t0 - 500)) { G.tiltFail = 1; applySettings(); toast('读不到重力感应，先换成方向盘'); } }, ms); }
   function manualReset() { if (G.state !== 'race' || !G.run) return; const p = manualPenalty(); resetCar(G.run, p); toast(p && G.run.state === 'run' ? '车已复位 +' + p + ' 秒' : '车已复位'); }
-  function resume() { if (G.state !== 'paused') return; show(''); G.state = 'race'; G.last = performance.now(); Audio2.race(true); }
+  function resume() {
+    tiltGuard(2500); if (G.state !== 'paused') return; show(''); G.state = 'race'; G.last = performance.now(); Audio2.race(true); }
 
   // ----- HUD -----
   function arrowSVG(n) {
@@ -7437,7 +7461,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
   }
   U.boot = () => {
     Save.load();
-try { addEventListener('storage', (e) => { if (e.key !== SAVE_KEY || !e.newValue) return; try { const o = JSON.parse(e.newValue); if (o && o.v === 1) { if (Save.dirty) { if (o.set && typeof o.set === 'object') Object.assign(Save.d.set, o.set); if (o.keys) Save.d.keys = o.keys; Save.store(); } else if (Save.merge(o) !== false) Save.seen = o.stamp || 0; if (typeof UI !== 'undefined' && UI.syncSaved) UI.syncSaved(); } } catch (x) { /* ignore */ } }); } catch (e) { /* no storage events */ }
+try { addEventListener('storage', (e) => { if (e.key !== SAVE_KEY || !e.newValue) return; try { const o = JSON.parse(e.newValue); if (o && o.v === 1) { if (Save.dirty || Save.readonly) Save.store(); else if (Save.merge(o) !== false) { Save.seen = o.stamp || 0; Save.snap(); } if (typeof UI !== 'undefined' && UI.syncSaved) UI.syncSaved(); } } catch (x) { /* ignore */ } }); } catch (e) { /* no storage events */ }
     bindInput();
     applySettings();
     Save.d.seen.guide = 1; Save.store(); const _go = new URLSearchParams(location.search).get('go'), _pr = new URLSearchParams(location.search).get('prac'); if (_go && STAGE_BY_ID[_go]) { G.skipLand = 1; if (_pr !== null) { G.practice = { next: _pr || null, step: -1 }; G._tutStart = 1; } startStage(_go); } else show('title');
@@ -7445,7 +7469,7 @@ try { addEventListener('storage', (e) => { if (e.key !== SAVE_KEY || !e.newValue
     const ns = nextStage();
     if (!(_go && STAGE_BY_ID[_go])) loadStage(ns.id, 'g42', 0, { attract: true, quiet: true }).then(() => { G.W.bakedAll = true; });
   };
-  U.show = show; U.lowFps = () => { pause(); toast('设备有点卡，已暂停并调低画质'); }; U.syncSaved = () => { try { rebuildKeys(); applySettings(); if (screen === 'title' || screen === 'rallies') show(screen, showArg); } catch (e) { /* ignore */ } }; U.curScreen = () => screen; U.startStage = startStage; U.isTouch = () => touchMode; U.setTouch = (v) => { touchMode = v; applySettings(); };
+  U.show = show; U.lowFps = () => { pause(); toast('设备有点卡，已暂停并调低画质'); }; U.syncSaved = () => { try { rebuildKeys(); applySettings(); tiltGuard(2500); if (screen === 'title' || screen === 'rallies') show(screen, showArg); } catch (e) { /* ignore */ } }; U.curScreen = () => screen; U.startStage = startStage; U.isTouch = () => touchMode; U.setTouch = (v) => { touchMode = v; applySettings(); };
   return U;
 })();
 
@@ -9216,13 +9240,13 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(later);
 #ui .savewarn{position:absolute;left:50%;top:calc(var(--st,0px) + 10px);transform:translateX(-50%);z-index:5;max-width:calc(100% - 32px);padding:6px 12px;border-radius:6px;background:rgba(120,20,10,.85);color:#ffe3dc;font-size:12px;line-height:1.4;text-align:center;pointer-events:none}
 </style><style>#ui .btn.tutleave{border-color:var(--hot)!important;color:var(--hot)!important}</style><style>#h-ori.orihide{display:none!important}#oriask{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}#oriask .oa{background:#1f222a;border:1px solid #343845;border-radius:12px;padding:18px;max-width:300px;color:#f4ead8;font-size:15px;line-height:1.5}#oriask .oa p{margin:0 0 14px}#oriask .oab{display:flex;gap:10px}#oriask .oab .btn{flex:1;min-height:44px}</style><style>#pvload.fail{display:flex!important;flex-direction:column;align-items:center;gap:8px;color:var(--paper)}#pvload.fail .btn{min-height:40px}</style><script>(function(){var b=document.getElementById('bootload');if(b)b.remove();})();</script><style>html[data-ui=lp] #touch:not([data-mode=wheel]) #t-hb{translate:none!important}</style><style>html[data-ui=lp] #touch:not(.auto) #t-hb{translate:none!important}</style><script>(function(){
 var SEL='#t-hb,#t-brake,#t-gas,#h-pause,#h-snd,#h-ori,#h-share,#h-car,#h-radio .rx,#ui .ccnav,#ui .u-arr,#ui .u-sw,#ui .u-back,#ui .back,#ui .tshare,#ui .rshare,#ui .kclose,#ui .ccx,#ui .pvpick button,#ui .seg button,#ui .sw,#ui .gtopics button,#ui .u-paints > span,#ui [data-a=ccpaint],#ui [data-a=paint],.kclose';
-function mark(){if(document.documentElement.getAttribute('data-ui')==='pc')return;document.querySelectorAll(SEL).forEach(function(e){if(e._h44||!e.offsetWidth)return;e._h44=1;if(!e.closest('#hud')&&getComputedStyle(e).position==='static')e.style.position='relative';e.classList.add('h44');});}
+function mark(){if(document.documentElement.getAttribute('data-ui')==='pc')return;document.querySelectorAll('#ui .dlg .btn').forEach(function(b){if(b.offsetHeight&&b.offsetHeight<44)b.classList.add('h44v');});document.querySelectorAll(SEL).forEach(function(e){if(e._h44||!e.offsetWidth)return;e._h44=1;if(!e.closest('#hud')&&getComputedStyle(e).position==='static')e.style.position='relative';e.classList.add('h44');});}
 var q=0;function later(){if(q)return;q=1;requestAnimationFrame(function(){q=0;mark();});}
 function start(){if(!document.body)return setTimeout(start,100);new MutationObserver(later).observe(document.body,{childList:true,subtree:true});later();}
 start();addEventListener('resize',later);setInterval(later,1500);
 })();</script>
 <style>html:not([data-ui=pc]) .h44::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);background:transparent}html:not([data-ui=pc]) :is(.seg,.pvpick,.u-paints,.gtopics,.cpaint2,.paints) > .h44::after,html:not([data-ui=pc]) .u-sw.h44::after{width:100%}
-html:not([data-ui=pc]) #h-pause.h44,html:not([data-ui=pc]) #h-snd.h44,html:not([data-ui=pc]) #h-ori.h44,html:not([data-ui=pc]) #h-share.h44,html:not([data-ui=pc]) #h-radio .rx.h44,html:not([data-ui=pc]) #ui .ccnav.h44,html:not([data-ui=pc]) #ui .u-arr.h44,html:not([data-ui=pc]) #ui .u-back.h44,html:not([data-ui=pc]) #ui .back.h44,html:not([data-ui=pc]) #ui .tshare.h44,html:not([data-ui=pc]) #ui .ccx.h44,html:not([data-ui=pc]) #ui .kclose.h44{overflow:visible!important}</style><style>#hud{isolation:isolate}#hud > #touch{z-index:5}#hud > #h-pause,#hud > #h-snd,#hud > #h-ori,#hud > #h-share,#hud > #h-car,#hud > #h-reset,#hud > #h-radio{z-index:7}#hud #h-radio .rx{pointer-events:auto}</style><style>#ui .plate.rtime .rhd{pointer-events:none}#ui .plate.rtime .rshare{z-index:5}</style><style>#ui .ccard .cstage canvas,#ui .ccard .cstage #turn,#ui .ccard .cbub2{pointer-events:none!important}</style><style>:root{--sar:env(safe-area-inset-right,0px)}html[data-ui=lp] #hud #h-share{right:max(calc(var(--gr) - 24px),calc(var(--sar) + 10px))!important}html[data-ui=lp] #hud #h-ori{right:max(calc(var(--gr) - 6px),calc(var(--sar) + 10px))!important}</style><style>#ui .news.savefail{display:flex!important;flex-direction:column;gap:2px;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;height:auto!important;max-height:none!important;background:#7a1a12!important;color:#fff!important;border:1px solid #ff8a7a!important;border-radius:8px;padding:8px 10px!important;font-size:13px!important;line-height:1.45!important;-webkit-line-clamp:unset!important}#ui .news.savefail b{font-size:14px}#ui .news.savefail span{color:#ffe3dc}</style><style>html[data-ui=pp] #touch:not(.auto) #t-hb{translate:none!important}</style><script>
+html:not([data-ui=pc]) #h-pause.h44,html:not([data-ui=pc]) #h-snd.h44,html:not([data-ui=pc]) #h-ori.h44,html:not([data-ui=pc]) #h-share.h44,html:not([data-ui=pc]) #h-radio .rx.h44,html:not([data-ui=pc]) #ui .ccnav.h44,html:not([data-ui=pc]) #ui .u-arr.h44,html:not([data-ui=pc]) #ui .u-back.h44,html:not([data-ui=pc]) #ui .back.h44,html:not([data-ui=pc]) #ui .tshare.h44,html:not([data-ui=pc]) #ui .ccx.h44,html:not([data-ui=pc]) #ui .kclose.h44{overflow:visible!important}</style><style>#hud{isolation:isolate}#hud > #touch{z-index:5}#hud > #h-pause,#hud > #h-snd,#hud > #h-ori,#hud > #h-share,#hud > #h-car,#hud > #h-reset,#hud > #h-radio{z-index:7}#hud #h-radio .rx{pointer-events:auto}</style><style>#ui .plate.rtime .rhd{pointer-events:none}#ui .plate.rtime .rshare{z-index:5}</style><style>#ui .ccard .cstage canvas,#ui .ccard .cstage #turn,#ui .ccard .cbub2{pointer-events:none!important}</style><style>:root{--sar:env(safe-area-inset-right,0px)}html[data-ui=lp] #hud #h-share{right:max(calc(var(--gr) - 24px),calc(var(--sar) + 10px))!important}html[data-ui=lp] #hud #h-ori{right:max(calc(var(--gr) - 6px),calc(var(--sar) + 10px))!important}</style><style>#ui .news.savefail{display:flex!important;flex-direction:column;gap:2px;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;height:auto!important;max-height:none!important;background:#7a1a12!important;color:#fff!important;border:1px solid #ff8a7a!important;border-radius:8px;padding:8px 10px!important;font-size:13px!important;line-height:1.45!important;-webkit-line-clamp:unset!important}#ui .news.savefail b{font-size:14px}#ui .news.savefail span{color:#ffe3dc}</style><style>html[data-ui=pp] #touch:not(.auto) #t-hb{translate:none!important}</style><style>.u-sw::before{width:100%!important}html:not([data-ui=pc]) [data-a=ccpaint].h44::after,html:not([data-ui=pc]) [data-a=paint].h44::after,html:not([data-ui=pc]) .u-sw.h44::after{width:100%!important}</style><style>html:not([data-ui=pc]) #hud .h44::after{width:max(100%,60px);height:max(100%,60px)}html:not([data-ui=pc]) #hud #h-radio .rx.h44::after{width:44px;height:44px}html[data-ui=lp] #hud #h-radio .rx.h44::after{width:68px;height:68px}html:not([data-ui=pc]) #ui .dlg .btn.h44v{position:relative}html:not([data-ui=pc]) #ui .dlg .btn.h44v::after{content:'';position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}</style><script>
 (function(){
 if(window.name!=='luori-ed2')return;
 var MOVES={},TEXTS={},edit=false,cur=null,curs=[],drag=null;
