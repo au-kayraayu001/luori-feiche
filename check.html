@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>设备检测</title>
+<style>
+  :root{--bg:#15171c;--card:#1f222a;--line:#343845;--paper:#f4ead8;--mute:#9a9fab;--hot:#ff6a2a;--ok:#4cd07d;--no:#6b7080}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--paper);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+  main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mute);font-size:13px;margin:0 0 16px}
+  .verdict{background:var(--card);border:2px solid var(--hot);border-radius:12px;padding:16px;margin-bottom:14px}
+  .verdict .k{color:var(--mute);font-size:12px}
+  .verdict .v{font-size:26px;font-weight:700;color:var(--hot);margin:2px 0 6px}
+  .verdict .why{font-size:13px;color:var(--paper);opacity:.85}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .mini{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .mini .k{color:var(--mute);font-size:12px}.mini .v{font-size:17px;font-weight:600}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+  th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+  th{color:var(--mute);font-weight:400;width:46%}
+  tr:last-child th,tr:last-child td{border-bottom:0}
+  .y{color:var(--ok);font-weight:600}.n{color:var(--no)}
+  .tap{display:block;width:100%;border:2px dashed var(--line);border-radius:12px;background:transparent;color:var(--paper);padding:22px 12px;font:inherit;font-size:16px;cursor:pointer;margin-bottom:6px}
+  .tap:hover{border-color:var(--hot)}
+  .tapres{font-size:14px;color:var(--mute);min-height:22px;margin-bottom:14px}
+  .tapres b{color:var(--hot)}
+  .btn{display:inline-block;border:0;border-radius:8px;background:var(--hot);color:#1d140e;font:inherit;font-weight:700;padding:10px 16px;cursor:pointer}
+  textarea{width:100%;height:150px;margin-top:10px;background:#0f1115;color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace}
+  .note{color:var(--mute);font-size:12px;margin-top:16px}
+  @media (max-width:420px){.row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>设备检测 · 落日飞车</h1>
+  <p class="sub">只读取判断界面所需的几项：有没有触屏、点击方式、屏幕和窗口尺寸。不读取任何个人信息，不保存、不上传、不联网，结果只显示在这个页面上。</p>
+
+  <div class="verdict">
+    <div class="k">按新规则判断，这台设备是</div>
+    <div class="v" id="verdict">—</div>
+    <div class="why" id="why"></div>
+  </div>
+
+  <div class="row2">
+    <div class="mini"><div class="k">新规则会用的界面</div><div class="v" id="newui">—</div></div>
+    <div class="mini"><div class="k">现在线上 v1.1 会用的界面</div><div class="v" id="curui">—</div></div>
+  </div>
+
+  <button class="tap" id="tap" type="button">在这里点一下（分别用鼠标、手指、触控笔试试）</button>
+  <div class="tapres" id="tapres">还没点</div>
+
+  <table id="tbl"></table>
+
+  <button class="btn" id="copy" type="button">生成结果文字</button>
+  <textarea id="out" readonly placeholder="点上面的按钮，把这里的文字复制发给小克"></textarea>
+  <p class="note">说明：本页不读取设备型号、浏览器信息或任何个人信息，也不发出任何网络请求。新款 iPad 会自称 Mac，所以用「触点数」来认平板。</p>
+</main>
+<script>
+(function(){
+  var lastTap = null, taps = [];
+  function mq(q){ try { return window.matchMedia && matchMedia(q).matches; } catch (e) { return false; } }
+  function yn(b){ return b ? '<span class="y">是</span>' : '<span class="n">否</span>'; }
+  function read(){
+    var s = window.screen || {};
+    var sw = s.width || 0, sh = s.height || 0, iw = window.innerWidth, ih = window.innerHeight;
+    return {
+      touchPoints: navigator.maxTouchPoints || 0,
+      touchEvt: ('ontouchstart' in window),
+      fine: mq('(pointer: fine)'), coarse: mq('(pointer: coarse)'),
+      hover: mq('(hover: hover)'),
+      anyFine: mq('(any-pointer: fine)'), anyCoarse: mq('(any-pointer: coarse)'), anyHover: mq('(any-hover: hover)'),
+      sw: sw, sh: sh, iw: iw, ih: ih, dpr: window.devicePixelRatio || 1,
+      orient: (s.orientation && s.orientation.type) || (iw > ih ? 'landscape' : 'portrait'),
+      _: 0
+    };
+  }
+  // 新规则（待确认）
+  function classify(d){
+    var touch = d.touchPoints > 0;
+    var shortSide = Math.min(d.sw || d.iw, d.sh || d.ih);
+    var land = d.iw > d.ih;
+    if (!touch) return { kind: '电脑', ui: '电脑版', why: '没有触屏（触点数 0），用鼠标或触控板。' };
+    if (d.fine && d.hover && !(lastTap === 'touch')) return { kind: '带触屏的电脑', ui: '电脑版（手指一碰就切触屏界面）', why: '有触屏，但主要用鼠标或触控板（精确指点、能悬停）。' };
+    if (shortSide >= 600) return { kind: land ? '平板 · 横着' : '平板 · 竖着', ui: land ? '手机横屏版（放大）' : '手机竖屏版（放大）', why: '有触屏、主要用手指，屏幕短边 ' + shortSide + '，不小于 600。' };
+    return { kind: land ? '手机 · 横屏' : '手机 · 竖屏', ui: land ? '手机横屏版' : '手机竖屏版', why: '有触屏、主要用手指，屏幕短边 ' + shortSide + '，小于 600。' };
+  }
+  // 线上 v1.1 的规则（照代码抄的）
+  function current(d){
+    var W = d.iw, H = d.ih;
+    if (H >= W && W > 560) return '手机竖屏版（居中手机框）';
+    var desk = W > H && d.hover && d.fine;
+    if (desk) return '电脑版';
+    if (H >= W) return '手机竖屏版';
+    if (H < 520) return '手机横屏版';
+    return '电脑版';
+  }
+  function render(){
+    var d = read(), c = classify(d);
+    document.getElementById('verdict').textContent = c.kind;
+    document.getElementById('why').textContent = c.why;
+    document.getElementById('newui').textContent = c.ui;
+    document.getElementById('curui').textContent = current(d);
+    var rows = [
+      ['有触屏（触点数 > 0）', yn(d.touchPoints > 0) + '　触点数 ' + d.touchPoints],
+      ['支持触摸事件', yn(d.touchEvt)],
+      ['主要指点方式', d.fine ? '精确（鼠标 / 触控板 / 触控笔）' : (d.coarse ? '粗（手指）' : '无')],
+      ['主要方式能悬停', yn(d.hover)],
+      ['有任意一个精确指点设备', yn(d.anyFine)],
+      ['有任意一个触摸指点', yn(d.anyCoarse)],
+      ['刚才实际点的方式', lastTap ? lastTapName(lastTap) : '还没点'],
+      ['屏幕尺寸', d.sw + ' × ' + d.sh + '（短边 ' + Math.min(d.sw, d.sh) + '）'],
+      ['窗口尺寸', d.iw + ' × ' + d.ih],
+      ['方向', d.orient.indexOf('landscape') >= 0 ? '横' : '竖'],
+      ['像素密度', d.dpr]
+    ];
+    document.getElementById('tbl').innerHTML = rows.map(function(r){ return '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('');
+    return { d: d, c: c };
+  }
+  function lastTapName(t){ return t === 'mouse' ? '鼠标 / 触控板' : t === 'touch' ? '手指' : t === 'pen' ? '触控笔' : t; }
+  document.getElementById('tap').addEventListener('pointerdown', function(e){
+    lastTap = e.pointerType || 'unknown';
+    taps.push(lastTapName(lastTap)); if (taps.length > 6) taps.shift();
+    document.getElementById('tapres').innerHTML = '这一下是：<b>' + lastTapName(lastTap) + '</b>　最近几次：' + taps.join('、');
+    render();
+  });
+  document.getElementById('copy').addEventListener('click', function(){
+    var r = render(), d = r.d;
+    var t = [
+      '【设备检测结果】',
+      '判断：' + r.c.kind + '（新规则用：' + r.c.ui + '；线上 v1.1 用：' + current(d) + '）',
+      '触点数：' + d.touchPoints + '；触摸事件：' + (d.touchEvt ? '有' : '无'),
+      '主要指点：' + (d.fine ? '精确' : d.coarse ? '手指' : '无') + '；能悬停：' + (d.hover ? '是' : '否'),
+      '任意精确指点：' + (d.anyFine ? '有' : '无') + '；任意触摸指点：' + (d.anyCoarse ? '有' : '无'),
+      '实际点击：' + (taps.length ? taps.join('、') : '未点'),
+      '屏幕：' + d.sw + '×' + d.sh + '；窗口：' + d.iw + '×' + d.ih + '；像素密度：' + d.dpr
+    ].join('\n');
+    var o = document.getElementById('out'); o.value = t; o.focus(); o.select();
+    try { if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function(){}); } catch (e) {}
+  });
+  window.addEventListener('resize', render);
+  window.addEventListener('orientationchange', function(){ setTimeout(render, 200); });
+  render();
+})();
+</script>
+</body>
+</html>
