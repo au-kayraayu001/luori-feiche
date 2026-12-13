@@ -6792,7 +6792,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     const drv = ({ fwd: '前驱', rwd: '后驱', awd: '四驱' })[c.drive];
     const st = (label, v) => '<div class="u-stat"><span>' + label + '</span><i><b style="width:' + Math.round(clamp(v, 0.05, 1) * 100) + '%"></b></i></div>';
     const act = owned
-      ? '<button class="u-btn go" data-a="gselect"' + (cur ? ' disabled' : '') + '>' + (cur ? '当前座驾' : c.owner ? '<span class="u-rose">🌹</span>谢谢' + c.owner.name + '，开这台' : '开这台') + '</button>'
+      ? (cur ? '<button class="u-btn go" data-a="drive" data-v="' + nextStage().id + '">' : '<button class="u-btn go" data-a="gselect">') + (cur ? '已选中座驾，去比赛' : c.owner ? '<span class="u-rose">🌹</span>谢谢' + c.owner.name + '，开这台' : '开这台') + '</button>'
       : '<button class="u-btn go" data-a="gbuy"' + (Save.d.credits >= c.price ? '' : ' disabled') + '>购买 · ' + fmtCr(c.price) + ' 金币</button>' + (Save.d.credits >= c.price ? '' : '<span class="u-need">还差 ' + fmtCr(c.price - Save.d.credits) + '</span>');
     return '<section class="screen u-screen u-garage ' + (window.UVAR || 'va') + '">' + uTop('车库（' + CARS.length + '）', garageFrom === 'rally' ? 'rally' : 'title') +
       '<div class="u-body"><div class="u-stage">' +
@@ -6895,7 +6895,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2</p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.1<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -10006,7 +10006,7 @@ html[data-ui=pc] #hud #h-share{translate:0 17px!important}
   var t=0;new MutationObserver(function(){clearTimeout(t);t=setTimeout(fix,30)}).observe(document.documentElement,{childList:true,subtree:true});
   addEventListener('keydown',function(e){if(e.key!=='Escape'||!pc())return;var x=[].slice.call(document.querySelectorAll('#ui .pcx')).filter(function(b){return b.offsetParent})[0];if(x){x.click();e.stopPropagation()}},true);
 })();
-</script><script>
+</script><style id=gsrc>#ui .gver .gsrc{display:block;margin-top:6px;font-size:.86em;opacity:.7;font-weight:400}#ui .gver .gsrc a{color:inherit;text-decoration:underline}</style><script>
 (function(){
 if(window.name!=='luori-ed2')return;
 var MOVES={},TEXTS={},edit=false,cur=null,curs=[],drag=null;
