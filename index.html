@@ -6158,7 +6158,7 @@ const UNLOCK_POS = 5;
 function youName() { const n = (Save.d.name || '').trim(); if (n && typeof window.nameBad === 'function' && window.nameBad(n)) return '你'; return n ? n.slice(0, 8).replace(/[<>&"']/g, '') : '你'; }
 function defaultSave() {
   return {
-    v: 1, credits: 0, owned: { g42: 1, pikku: 1 }, car: 'g42', name: '', paint: {}, best: {}, paidMedal: {}, paidRally: {}, seen: {}, scoreV: 3, open: 0,
+    v: 1, credits: 0, owned: { g42: 1, pikku: 1 }, car: 'g42', name: '', paint: {}, best: {}, paidMedal: {}, paidRally: {}, seen: {}, scoreV: 3, open: 0, last: '', cstat: {},
     set: { vol: 0.8, music: 1, voice: 1, notes: 1, cam: 'fixed', camV: 2, auto: null, vib: 1, gfx: 1, mph: 0, ghost: 1, steer: 'buttons', assist: 1 },
     stats: { runs: 0, dist: 0, air: 0, hits: 0, time: 0 }, stamp: 0,
   };
@@ -6205,6 +6205,7 @@ const Save = {
     for (const id in d.paidRally) if (!intIn(d.paidRally[id], 1, 8)) delete d.paidRally[id];
     for (const id in d.best) { const b = d.best[id]; if (!intIn(b.medal, 0, 3)) b.medal = 0; }
     for (const id in d.paint) if (!intIn(d.paint[id], 0, 9)) delete d.paint[id];
+    for (const id in d.cstat) { const x = d.cstat[id]; if (!isObj(x) || (typeof CARS !== 'undefined' && !CARS.some(c => c.id === id))) { delete d.cstat[id]; continue; } for (const j of ['runs', 'dist', 'time']) if (!(typeof x[j] === 'number' && isFinite(x[j]) && x[j] >= 0)) x[j] = 0; }
     if (!(d.credits >= 0)) d.credits = 0; d.credits = Math.floor(d.credits);
     if (!(d.open >= 0)) d.open = 0;
     const S = d.set, one = (k, ok, def) => { if (S[k] != null && !ok.includes(S[k])) S[k] = def; };
@@ -6229,7 +6230,7 @@ const Save = {
     // B = last state both pages agreed on, M = this page, T = what another page wrote since
     B = B || defaultSave(); const R = JSON.parse(JSON.stringify(T));
     const mine = (k) => JSON.stringify(M[k]) !== JSON.stringify(B[k]);
-    for (const k of ['set', 'keys', 'name', 'car', 'thanks']) if (mine(k)) R[k] = M[k];
+    for (const k of ['set', 'keys', 'name', 'car', 'thanks', 'last']) if (mine(k)) R[k] = M[k];
     for (const k of ['paint', 'seen', 'owned']) { R[k] = Object.assign({}, T[k] || {}); for (const j in (M[k] || {})) if (JSON.stringify((M[k] || {})[j]) !== JSON.stringify((B[k] || {})[j])) R[k][j] = M[k][j]; }
     R.best = Object.assign({}, T.best); for (const id in M.best) { const a = M.best[id], b = R.best[id]; if (!b || a.t < b.t) R.best[id] = a; }
     let overlap = 0;
@@ -6240,6 +6241,7 @@ const Save = {
     for (const id in M.paidRally) { const m = M.paidRally[id] || 9, t = (T.paidRally || {})[id] || 9, b = (B.paidRally || {})[id] || 9; R.paidRally[id] = Math.min(m, t); if (m < b && t < b) overlap += rp(Math.max(m, t)) - rp(b); }
     R.credits = Math.max(0, (T.credits || 0) + ((M.credits || 0) - (B.credits || 0)) - overlap);
     R.stats = Object.assign({}, T.stats); for (const j in (M.stats || {})) { const m = M.stats[j], b = (B.stats || {})[j]; if (typeof m === 'number' && typeof b === 'number') R.stats[j] = (typeof T.stats[j] === 'number' ? T.stats[j] : 0) + (m - b); else if (mine('stats') && JSON.stringify(m) !== JSON.stringify(b)) R.stats[j] = m; }
+    R.cstat = JSON.parse(JSON.stringify(T.cstat || {})); for (const id in (M.cstat || {})) { const m = M.cstat[id] || {}, b = (B.cstat || {})[id] || {}, r = R.cstat[id] || (R.cstat[id] = { runs: 0, dist: 0, time: 0 }); for (const j of ['runs', 'dist', 'time']) r[j] = Math.max(0, (r[j] || 0) + ((m[j] || 0) - (b[j] || 0))); }
     R.open = Math.max(M.open || 0, T.open || 0);
     return R;
   },
@@ -6387,6 +6389,7 @@ function bankRun(run) {
   out.seasonDone = sb.complete && !seasonBefore.complete;
   d.credits += out.credits;
   d.stats.runs++; d.stats.dist += run.W.track.length / 7.5 / 1000; d.stats.air += run.airT; d.stats.hits += run.hits; d.stats.time += t;
+  { const cs = d.cstat || (d.cstat = {}), cid = run.car.spec.id, cx = cs[cid] || (cs[cid] = { runs: 0, dist: 0, time: 0 }); cx.runs++; cx.dist += run.W.track.length / 7.5 / 1000; cx.time += t; }
   Save.store();
   out.saveFail = !Save.ok;
   out.board = stageBoard(stage, t);
@@ -6810,10 +6813,10 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     const row = (m, label, t) => '<div class="u-mrow">' + medalDot(m) + '<span>' + label + '</span><b class="num">' + fmtTime(t) + '</b>' + (b && Math.round(b.t * 100) <= Math.round(t * 100) ? '<em>已达成</em>' : '') + '</div>';
     return '<section class="screen u-screen u-modal u-briefscr">' + uTop('赛前说明', 'rally" data-v="' + ci) + '<div class="u-card u-brief">' +
       '<div class="u-head"><div class="u-cap">第 ' + (st.si + 1) + ' 段 · ' + c.rally + '</div><h2 class="u-title">' + c.name + ' · ' + st.name + '</h2>' +
-      '<div class="u-chips">' + [TOD_NAME[st.tod], WX_NAME[st.weather], kmOf(miniOf(st).len).toFixed(1) + ' 公里', SURFS[SURF[c.surf]].name].map(t => '<span>' + t + '</span>').join('') + '</div></div>' +
-      '<div class="u-goals"><div class="u-goal"><span>过关</span><b>本站 3 段总成绩前 ' + UNLOCK_POS + ' 名' + (nx ? ' → 解锁' + nx.name : ' · 赛季积分第一是总冠军') + '</b></div>' +
-      '<div class="u-goal t"><span>本段</span><b>' + (tg ? '超过 ' + tg.name + '　<i class="num">' + fmtTime(tg.t) + '</i>' : '刷新最好成绩') + '</b></div></div>' +
-      '<div class="u-best"><span>你在本段的最好成绩</span><b class="num">' + (b ? fmtTime(b.t) : '还没跑过') + '</b>' + (b && b.medal ? '<em>' + medalDot(b.medal) + MEDAL_NAMES[b.medal] + '</em>' : '') + '</div>' + '<div class="u-medals"><div class="u-cap2">奖牌' + (b ? '<em>最好 ' + fmtTime(b.t) + '</em>' : '') + '</div>' + row(3, '金牌', mt[2]) + row(2, '银牌', mt[1]) + row(1, '铜牌', mt[0]) + '</div>' +
+      '<div class="u-chips">' + [TOD_NAME[st.tod], WX_NAME[st.weather], '全长 ' + kmOf(miniOf(st).len).toFixed(1) + ' 公里', SURFS[SURF[c.surf]].name].map(t => '<span>' + t + '</span>').join('') + '</div></div>' +
+      '<div class="u-goals"><div class="u-goal"><span>' + (nx ? '解锁条件' : '总冠军条件') + '</span><b>' + (nx ? '这一站 3 段加起来的总成绩排进前 ' + UNLOCK_POS + ' 名，就解锁' + nx.name : '这一站 3 段总成绩进前 ' + UNLOCK_POS + ' 名，赛季积分第一就是总冠军') + '</b></div>' +
+      '<div class="u-goal t"><span>本段目标</span><b>' + (tg ? '跑赢 ' + tg.name + '　<i class="num">' + fmtTime(tg.t) + '</i>' : '你这一段已经第 1，刷新自己的最好成绩') + '</b>' + (tg ? '<small class="u-gnote">跑赢他，这一段你就排第 ' + tg.pos + ' 名</small>' : '') + '</div></div>' +
+      '<div class="u-best"><span>你这一段的最好成绩</span><b class="num">' + (b ? fmtTime(b.t) : '还没跑过') + '</b>' + (b && b.medal ? '<em>' + medalDot(b.medal) + MEDAL_NAMES[b.medal] + '</em>' : '') + '</div>' + '<div class="u-medals"><div class="u-cap2">本段奖牌线<small>跑进这个时间就能拿</small>' + (b ? '<em>最好 ' + fmtTime(b.t) + '</em>' : '') + '</div>' + row(3, '金牌', mt[2]) + row(2, '银牌', mt[1]) + row(1, '铜牌', mt[0]) + '</div>' +
       '<div class="u-acts"><button class="u-btn" data-a="rally" data-v="' + ci + '">返回</button><button class="u-btn go" data-a="start" data-v="' + id + '">出发</button></div>' +
       '</div></section>';
   }
@@ -6827,7 +6830,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     title() {
       const ns = nextStage(), mc = medalCount(), drove = Object.keys(Save.d.best).length;
       return '<section class="screen clear" id="s-title"><div class="logo"><h1>落日飞车</h1><div class="dust"><i></i><i></i><i></i><i></i><span class="plate withface" data-a="guide" role="button" aria-label="找阿鱼"><span class="pface"><span class="pimg"><img src="' + AYU_CUT.happy + '" alt=""></span><em>找我</em></span>by@阿鱼ayu_</span></div>' +
-        '<p><span class="ln">' + CARS.length + ' 台赛车、' + COUNTRIES.length + ' 个赛地、' + STAGES.length + ' 个赛段</span><span class="ln">每一脚油门，都向落日出发</span></p></div><button class="tshare" data-a="tposter" aria-label="分享游戏"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>' +
+        '<p><span class="ln">' + CARS.length + ' 台赛车、' + COUNTRIES.length + ' 个赛地、' + STAGES.length + ' 个赛段</span><span class="ln">每一脚油门，都向落日出发</span></p></div><button class="tshare" data-a="tposter" aria-label="分享游戏"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span class="tsharet">分享游戏</span></button>' +
         '<div class="tmenu"><button class="btn go" data-a="drive" data-v="' + ns.id + '">' + (drove ? '继续比赛' : '开始比赛') + '<small class="pcsub">第 ' + (ns.si + 1) + ' 段 · ' + ns.country.name + ' · ' + ns.name + '</small></button>' +
         '<div class="row"><button class="btn sm" data-a="rallies">赛事</button><button class="btn sm" data-a="garage">车库</button><button class="btn sm" data-a="settings">设置</button><button class="btn sm" data-a="guide">玩法</button></div>' +
         '<div class="tstat"><span><b>' + drove + '</b>/' + STAGES.length + ' 个赛段</span><span><b>' + mc.n + '</b> 枚奖牌</span><span><b>' + fmtCr(Save.d.credits) + '</b> 金币</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">这个浏览器禁止了存档</span>') + '<span class="byl">by 独立开发者<br class="lpbr">@阿鱼ayu_</span><span class="lpcredit">by 独立制作人@阿鱼ayu_</span></div></div>' + (Save.ok && !Save.full ? '' : '<div class="savewarn">' + (Save.readonly ? '存储空间不够：旧存档已原样保留，新进度先不保存。清理浏览器空间后，下一次结算会自动补存' : Save.full ? '浏览器存储空间快满了，进度可能存不上。清理浏览器空间后会自动恢复保存' : '这个浏览器不让保存进度（比如无痕模式），关掉页面后成绩会丢失') + '</div>') + '</section>';
@@ -6892,7 +6895,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.1.2</p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2</p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -6914,7 +6917,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="cstage"><button class="ccnav l" data-a="ccnav" data-v="-1" aria-label="上一辆">‹</button><button class="ccnav r" data-a="ccnav" data-v="1" aria-label="下一辆">›</button>' + (ccMod ? '<div class="ccsw">' + c.paints.map((pt, i) => '<button class="swatch' + (i === (Save.d.paint[id] || 0) ? ' on' : '') + '" data-a="ccpaint" data-v="' + i + '" aria-label="涂装 ' + (i + 1) + '" style="background:' + cssCol(pt.body) + '"><i style="background:' + cssCol(pt.acc) + '"></i></button>').join('') + '</div>' : '') + '<button class="btn sm ccmod' + (ccMod ? ' on' : '') + '" data-a="ccmod">' + (ccMod ? '改装 · 收起' : '改装') + '</button><div class="ccnum pix"' + (ccMod ? ' hidden' : '') + '>' + (garageIdx + 1) + ' / ' + CARS.length + (isCur ? ' · 当前座驾' : owned ? ' · 可使用' : ' · 未拥有') + '</div><div class="cbadge">' + (f.real ? '实车复刻' : '原创车型') + '</div>' + (c.owner ? '<img class="cown2" data-a="ccabu" src="' + c.owner.px + '" alt="' + c.owner.name + '"><div class="cbub2">' + c.owner.say + '</div><span class="cownlbl">车主 · ' + c.owner.name + '</span>' : '') + '<div class="cname"><span class="pix cbrand">' + (f.brand || '') + '</span><h2>' + c.name + '</h2>' + '</div><canvas id="turn" width="96" height="72"></canvas><div class="cfloor"></div></div>' +
         '<div class="cinfo"><div><p class="cmodel">' + (f.model || '') + (c.id === 'g42' && !(Save.d.paint[c.id] || 0) ? ' · 耀夜紫' : '') + '</p><p class="ceng"><i class="lb">发动机</i>' + (f.engine || '') + '<i class="sep"> · </i><i class="lb">变速箱</i>' + (f.box || '') + '</p></div>' + '<div class="cpaint2"><span>涂装</span>' + c.paints.map((pt, i) => '<button class="u-sw' + (i === (Save.d.paint[id] || 0) ? ' on' : '') + '" data-a="ccpaint" data-v="' + i + '" aria-label="涂装 ' + (i + 1) + '" style="background:' + cssCol(pt.body) + '"><i style="background:' + cssCol(pt.acc) + '"></i></button>').join('') + '</div>' +
         '<div class="cspecs">' + spec('最大马力', f.hp || '-', ' 匹') + spec('峰值扭矩', f.tq || '-', ' 牛·米') + spec('0-100', f.acc || '-', ' 秒') + spec('驱动', ({ fwd: '前驱', rwd: '后驱', awd: '四驱' })[c.drive]) + '</div>' +
-        '<div class="cstats">' + st('动力', (c.power - 0.7) / 0.55) + st('极速', (c.top - 0.75) / 0.4) + st('抓地', (c.grip - 0.85) / 0.25) + st('转向', (c.steer - 0.85) / 0.3) + st('烂路', (c.loose - 0.85) / 0.5) + '</div>' +
+        (() => { const x = (Save.d.cstat || {})[c.id] || { runs: 0, dist: 0, time: 0 }; const mine = STAGES.filter(s2 => Save.d.best[s2.id] && Save.d.best[s2.id].car === c.id); const md = [0, 0, 0, 0]; mine.forEach(s2 => md[Save.d.best[s2.id].medal || 0]++); const n = (v, u, l) => '<div><b class="num">' + v + '<small>' + u + '</small></b><span>' + l + '</span></div>'; return '<div class="crec"><div class="crh">这辆车的履历</div><div class="crn">' + n(x.runs, ' 次', '跑完赛段') + n(x.dist.toFixed(1), ' 公里', '开过的路') + n(mine.length, ' 段', '最好成绩是它跑的') + '</div>' + (mine.length ? '<div class="crl"><div class="crh2"><span>用它跑出的最好成绩</span><span>用时</span><span>奖牌</span></div>' + mine.slice(0, 4).map(s2 => { const bb = Save.d.best[s2.id]; return '<div class="crr"><span>' + s2.country.name + ' · ' + s2.name + '</span><b class="num">' + fmtTime(bb.t) + '</b><em>' + medalDot(bb.medal || 0) + (bb.medal ? MEDAL_NAMES[bb.medal] : '无') + '</em></div>'; }).join('') + (mine.length > 4 ? '<p class="crmore">还有 ' + (mine.length - 4) + ' 段</p>' : '') + '</div>' : '<p class="crnone">还没有用这辆车跑出过最好成绩。</p>') + (x.runs === 0 && mine.length ? '<p class="crnote">次数和里程从这一版开始记。</p>' : '') + '</div>'; })() + '<div class="cstats">' + st('动力', (c.power - 0.7) / 0.55) + st('极速', (c.top - 0.75) / 0.4) + st('抓地', (c.grip - 0.85) / 0.25) + st('转向', (c.steer - 0.85) / 0.3) + st('烂路', (c.loose - 0.85) / 0.5) + '</div>' +
         '<div class="cacts">' + (ccConfirm ? '<p class="ccq">换车要重新开始这一段，确定吗？</p><button class="btn go" data-a="ccgo">确定换车</button><button class="btn" data-a="ccno">再想想</button>' :
           isCur ? (c.owner ? giftRow(c) : '') + (inRace ? '<button class="btn go" data-a="resume">继续比赛</button><button class="btn lpno" data-a="cardback">返回</button><button class="btn gochg" data-a="ccnav" data-v="1">换一辆</button>' : '<button class="btn go" data-a="cardback">返回</button><button class="btn gochg" data-a="garage" data-v="' + (cardFrom === 'guide' || cardFrom === 'pause' ? 'title' : cardFrom) + '">换一辆</button>') :
           owned ? (c.owner ? giftRow(c) + '<button class="btn go" data-a="ccpick"><span class="crose">🌹</span>谢谢' + c.owner.name + '，开这辆</button>' : '<button class="btn go" data-a="ccpick">选这辆去比赛</button>') + '<button class="btn" data-a="cardback">返回</button>' :
@@ -7071,11 +7074,11 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
   }
   let setTab = 'drive';
   function setTabs() {
-    if (document.documentElement.dataset.ui !== 'lp') return;
+    if (!/^(lp|pc)$/.test(document.documentElement.dataset.ui)) return;
     const box = document.querySelector('#ui .set'); if (!box) return;
     const G4 = { drive: '驾驶', sound: '声音', view: '画面', other: '其他' }; box.querySelectorAll(':scope > .note.gver').forEach(e => e.dataset.g = 'ver');
     const grpOf = (e) => { const k = (e.querySelector('[data-k]') || {}).dataset; const kk = k ? k.k : ''; const a = (e.querySelector('[data-a]') || {}).dataset; const aa = a ? a.a : '';
-      if (e.classList.contains('ctrlrow') || e.classList.contains('diffrow') || e.classList.contains('tutrow') || e.classList.contains('radiorow') || ['auto', 'notes', 'cam'].includes(kk)) return 'drive';
+      if (e.classList.contains('ctrlrow') || e.classList.contains('keyrow') || kk === 'keyhint' || e.classList.contains('diffrow') || e.classList.contains('tutrow') || e.classList.contains('radiorow') || ['auto', 'notes', 'cam'].includes(kk)) return 'drive';
       if (e.querySelector('#vol') || ['music', 'voice'].includes(kk)) return 'sound';
       if (['mph', 'vib', 'gfx'].includes(kk) || aa === 'full') return 'view';
       return 'other'; };
@@ -7087,7 +7090,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     box.prepend(tabs); box.dataset.tab = setTab;
     tabs.addEventListener('click', (ev) => { const b = ev.target.closest('.stab'); if (!b) return; ev.stopPropagation(); Audio2.click();
       if (b.dataset.t === 'help') { setHelp(box, items); return; }
-      setTab = b.dataset.t; box.dataset.tab = setTab; tabs.querySelectorAll('.stab').forEach(x => x.classList.toggle('on', x === b)); });
+      { const o = box.querySelector('.shelpbox'); if (o) o.remove(); } setTab = b.dataset.t; box.dataset.tab = setTab; tabs.querySelectorAll('.stab').forEach(x => x.classList.toggle('on', x === b)); });
   }
   function setHelp(box, items) {
     let o = box.querySelector('.shelpbox'); if (o) { o.remove(); return; }
@@ -7215,7 +7218,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     if (G._tutStart) G._tutStart = 0; else { G.practice = null; tutHide(); }
     tiltGuard(4000);
     const st = STAGE_BY_ID[id];
-    lastStage = st; results = null;
+    lastStage = st; results = null; if (Save.d.last !== id) { Save.d.last = id; Save.store(); }
     show(''); $('hud').hidden = true;
     $('l-ss').textContent = st.country.rally + ' · SS' + (st.si + 1) + ' · ' + kmOf(miniOf(st).len).toFixed(1) + ' km · ' + TOD_NAME[st.tod] + ' · ' + WX_NAME[st.weather];
     $('l-name').textContent = st.name; $('l-blurb').textContent = st.blurb; $('l-bar').style.width = '0'; $('loading').hidden = false;
@@ -7466,7 +7469,7 @@ try { addEventListener('storage', (e) => { if (e.key !== SAVE_KEY || !e.newValue
     applySettings();
     Save.d.seen.guide = 1; Save.store(); const _go = new URLSearchParams(location.search).get('go'), _pr = new URLSearchParams(location.search).get('prac'); if (_go && STAGE_BY_ID[_go]) { G.skipLand = 1; if (_pr !== null) { G.practice = { next: _pr || null, step: -1 }; G._tutStart = 1; } startStage(_go); } else show('title');
     Save.initCloud(() => { applySettings(); if (screen === 'title') show('title'); else toast('已从账号读取进度'); });
-    const ns = nextStage();
+    const ns = STAGE_BY_ID[Save.d.last] || nextStage();
     if (!(_go && STAGE_BY_ID[_go])) loadStage(ns.id, 'g42', 0, { attract: true, quiet: true }).then(() => { G.W.bakedAll = true; });
   };
   U.show = show; U.lowFps = () => { pause(); toast('设备有点卡，已暂停并调低画质'); }; U.syncSaved = () => { try { rebuildKeys(); applySettings(); tiltGuard(2500); if (screen === 'title' || screen === 'rallies') show(screen, showArg); } catch (e) { /* ignore */ } }; U.curScreen = () => screen; U.startStage = startStage; U.isTouch = () => touchMode; U.setTouch = (v) => { touchMode = v; applySettings(); };
@@ -8060,12 +8063,12 @@ html[data-ui=pp] .u-garage .u-body{justify-content:flex-end!important}
     var ui=document.getElementById('ui'),stg=document.getElementById('stage');if(!ui||!stg)return;
     var W=stg.clientWidth||innerWidth,H=stg.clientHeight||innerHeight,mode,k;
     var desk=W>H&&!window.__luoriTouched&&window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches;
-    if(desk){mode='pc';k=Math.max(.4,Math.min(1.5,Math.min(W/1280,H/720)));}
+    if(desk){mode='pc';k=Math.max(1,Math.min(1.25,Math.min(W/1536,H/864)));}
     else if(H>=W){mode='pp';k=Math.min(W/390,1.6);}
     else if(H<520){mode='lp';k=H/390;}
     else{mode='pc';k=Math.max(.62,Math.min(1.5,Math.min(W/1280,H/720)));}
-    document.documentElement.setAttribute('data-ui',mode);document.documentElement.style.setProperty('--uh',(H/k)+'px');document.documentElement.style.setProperty('--uw',(W/k)+'px');
-    var on=(mode!=='pc'&&!!ui.querySelector(':scope > .screen'))||!!ui.querySelector(':scope > .u-screen');
+    document.documentElement.setAttribute('data-ui',mode);document.documentElement.toggleAttribute('data-desk',!!desk);document.documentElement.style.setProperty('--uh',(H/k)+'px');document.documentElement.style.setProperty('--uw',(W/k)+'px');
+    var on=!!ui.querySelector(':scope > .screen')||!!ui.querySelector(':scope > .u-screen');
     if(on){ui.classList.add('u-scaled');ui.style.width=(W/k)+'px';ui.style.height=(H/k)+'px';ui.style.transform='scale('+k+')';}
     else if(ui.classList.contains('u-scaled')){ui.classList.remove('u-scaled');ui.style.width=ui.style.height=ui.style.transform='';}
     ui.querySelectorAll('.u-stage').forEach(function(st){var md=document.documentElement.getAttribute('data-ui'),cap=md==='pc'?10:8,sv,kk=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--carK'))||1,fill=true;if(md==='pp'&&fill){var sc2=st.closest('.u-screen');st.style.height='';sc2.classList.add('u-roomy');var av=st.clientHeight;if((av-44)/30<5.5){sc2.classList.remove('u-roomy');av=st.clientHeight;}sv=Math.max(3.4,Math.min(9.5,(st.clientWidth-68)/39,(av-44)/30)*kk);}else if(md==='pp'){var scr=st.closest('.u-screen'),body=st.parentElement,info=body.querySelector('.u-info');var fitS=function(){var cs=getComputedStyle(body),avail=body.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-info.offsetHeight-12;return [Math.min(9.5,(st.clientWidth-68)/39,(avail-44)/30),avail];};scr.classList.add('u-roomy');var r=fitS();if(r[0]<5.5){scr.classList.remove('u-roomy');r=fitS();}sv=Math.max(3.4,r[0])*kk;st.style.height=Math.round(Math.min(r[1],sv*30+44))+'px';}else{st.style.height='';sv=Math.max(3.4,Math.min(cap,st.clientHeight/38,(st.clientWidth-64)/42))*kk;}st.style.setProperty('--s',sv.toFixed(2));var tn=st.querySelector('.u-turn');if(tn)st.style.setProperty('--cy',tn.offsetTop+'px');});
@@ -9264,7 +9267,746 @@ html[data-ui=pc] #s-title .tstat .byl{opacity:.5}
   html[data-ui=pc] #s-title .logo h1{font-size:min(clamp(72px,19vw,168px),calc((100vw - 380px) / 4.4),calc(100vh * .22))!important}
   html[data-ui=pc] #s-title .logo p{font-size:15px!important;margin-top:10px!important}
 }
-</style><style id=briefttl>.u-briefscr .u-top .u-back,.u-briefscr .u-top .u-coins{display:none!important}html[data-ui=pp] .u-briefscr .u-acts .u-btn:not(.go){display:inline-flex!important}html[data-ui=lp] #ui .u-briefscr .u-top{display:flex!important;height:40px!important;margin:0!important}.u-briefscr .u-top{justify-content:center!important}.u-briefscr .u-top h2{text-align:center;margin:0 auto!important}</style><script>
+</style><style id=briefttl>.u-briefscr .u-top .u-back,.u-briefscr .u-top .u-coins{display:none!important}html[data-ui=pp] .u-briefscr .u-acts .u-btn:not(.go){display:inline-flex!important}html[data-ui=lp] #ui .u-briefscr .u-top{display:flex!important;height:40px!important;margin:0!important}.u-briefscr .u-top{justify-content:center!important}.u-briefscr .u-top h2{text-align:center;margin:0 auto!important}</style><style id=pcA>/* ===== 电脑端规格 A：所有页面同一个倍数（1～1.25），内容列居中，安全距离，最小字号 12 ===== */
+html[data-ui=pc]{--col:820px;--safe-x:32px;--safe-top:48px}
+/* 内容列：宽 760，左右至少留 32 */
+html[data-ui=pc] #ui .screen:has(.rgrid) > .bar,
+html[data-ui=pc] #ui .screen:has(.rgrid) .wrap{width:min(var(--col),calc(100% - 2*var(--safe-x)))!important;max-width:none!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
+/* P02 赛事 */
+html[data-ui=pc] #ui .screen:has(.rgrid){background:linear-gradient(rgba(13,15,21,.5),rgba(13,15,21,.2) 55%,rgba(13,15,21,.45))!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) > .bar{padding:var(--safe-top) 0 0!important;height:auto!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) > .scroll{justify-content:flex-start!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .wrap{margin-top:24px!important;padding:0!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .rgrid{grid-template-columns:repeat(3,1fr)!important;gap:12px!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .plate.rally .nm > :first-child{font-size:24px!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .panel.side{border:0!important;background:linear-gradient(135deg,rgba(27,30,40,.96),rgba(13,15,21,.96))!important;border-radius:8px!important;padding:16px 24px!important;margin-top:24px!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .panel.side h3{font-size:12px!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .panel.side .note{font-size:14px!important;line-height:1.6!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) > .bar h2,html[data-ui=pc] #ui .screen:has(.rgrid) > .bar .credits,html[data-ui=pc] #ui .u-briefscr .u-top h2{text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45)!important}
+/* P04 赛前说明 */
+html[data-ui=pc] #ui .u-briefscr{background:linear-gradient(rgba(10,11,16,.45),rgba(10,11,16,.25))!important;justify-content:flex-start!important;padding-top:var(--safe-top)!important;overflow:auto!important}
+html[data-ui=pc] #ui .u-briefscr .u-top{margin:0 auto 12px!important;height:auto!important;padding:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-top h2{font-size:28px!important;line-height:1.2!important}
+html[data-ui=pc] #ui .u-briefscr .u-card{border:0!important;background:rgba(13,15,21,.9)!important;padding:28px 30px 26px!important;box-shadow:0 18px 50px rgba(0,0,0,.35)!important;flex:none!important;margin-bottom:32px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal{border:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn:not(.go){border:0!important;background:rgba(255,255,255,.08)!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .plate.rally .in{gap:8px!important;padding-left:12px!important;padding-right:10px!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .plate.rally .nm{min-width:0!important;flex:1 1 auto!important}
+html[data-ui=pc] #ui .screen:has(.rgrid) .plate.rally .rt{flex:none!important}
+/* ===== 电脑端统一信息卡（以座驾卡为准）===== */
+/* 卡片底：深色斜向渐变、无边框、圆角 8、内边距 24、阴影 */
+html[data-ui=pc] #ui .u-briefscr .u-card,html[data-ui=pc] #ui .panel.dlg{background:linear-gradient(135deg,rgba(27,30,40,.96),rgba(13,15,21,.96))!important;border:0!important;border-radius:8px!important;padding:24px!important;box-shadow:0 0 0 1px rgba(0,0,0,.4),0 18px 50px rgba(0,0,0,.5)!important;position:relative!important;overflow:visible!important}
+/* 外置透明关闭 × */
+html[data-ui=pc] .pcx{position:absolute;top:-50px;right:-50px;width:56px;height:56px;border:0;padding:0;background:transparent;color:#f3f0e6;font:700 34px/56px system-ui,sans-serif;text-align:center;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.6);z-index:5}
+html[data-ui=pc] .pcx:hover{color:#ff7a3d}
+html[data-ui=pc] #ui .ccscreen .ccard{position:relative;overflow:visible!important;border:0!important}
+html[data-ui=pc] #ui .ccscreen > .ccx{display:none!important}
+/* 卡片类型徽章（像「实车复刻」）：橙底深字 */
+html[data-ui=pc] .pcbadge{display:inline-block;align-self:flex-start;background:#ff5a1f;color:#16110c;font:400 12px/1.4 var(--body);padding:4px 8px;border-radius:3px;margin:0 0 12px}
+/* 眉标：黄色像素小字；大标题：窄体粗字 */
+html[data-ui=pc] #ui .u-briefscr .u-cap{font-family:var(--pix)!important;font-size:12px!important;color:#ffd23f!important;letter-spacing:.06em!important;line-height:1.4!important;margin:0 0 4px!important}
+html[data-ui=pc] #ui .u-briefscr .u-title,html[data-ui=pc] #ui .panel.dlg h2{font-family:var(--disp)!important;font-weight:900!important;font-size:40px!important;line-height:1.1!important;color:#f3f0e6!important;margin:0 0 12px!important;letter-spacing:0!important}
+/* 数据小格：黑色半透明、圆角 4，灰色小标签 + 大号窄体值 */
+html[data-ui=pc] #ui .u-briefscr .u-chips span{background:rgba(0,0,0,.3)!important;border:0!important;border-radius:4px!important;color:#9ba1ae!important;font-size:12px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal{background:rgba(0,0,0,.3)!important;border:0!important;border-radius:4px!important;padding:8px 12px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal span{color:#9ba1ae!important;font-size:12px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal b{font-family:var(--disp)!important;font-weight:800!important;font-size:22px!important;color:#f3f0e6!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal:first-child{background:radial-gradient(circle at 0% 50%,rgba(255,140,60,.28),rgba(0,0,0,.3) 70%)!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2{font-family:var(--pix)!important;color:#ffd23f!important;font-size:12px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow{background:rgba(0,0,0,.3)!important;border-radius:4px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow b.num{font-family:var(--disp)!important;font-weight:800!important;font-size:24px!important}
+/* 按钮：主按钮橙底深字窄体粗字；次按钮深灰 */
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn,html[data-ui=pc] #ui .panel.dlg .btn{font-family:var(--disp)!important;font-weight:800!important;font-size:24px!important;border-radius:4px!important;letter-spacing:.02em!important;border:0!important;height:56px!important;line-height:1!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn.go,html[data-ui=pc] #ui .panel.dlg .btn.go{background:#ff5a1f!important;color:#16110c!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn:not(.go){background:rgba(0,0,0,.35)!important;color:#f3f0e6!important}
+/* 驾驶说明正文与按键 */
+html[data-ui=pc] #ui .panel.dlg{display:flex!important;flex-direction:column!important}
+html[data-ui=pc] #ui .panel.dlg p:nth-of-type(2){order:1;font-size:15px!important;line-height:1.6!important;margin:0!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .panel.dlg p:nth-of-type(1){order:2;font-size:15px!important;line-height:1.6!important;margin:0 0 20px!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .panel.dlg .keys{order:3;margin:0 0 20px!important;row-gap:6px!important}
+html[data-ui=pc] #ui .panel.dlg .keys span{font-size:15px!important;line-height:1.4!important;color:#f3f0e6!important}
+html[data-ui=pc] #ui .panel.dlg .btn.go{order:4}
+html[data-ui=pc] #ui .panel.dlg h2,html[data-ui=pc] #ui .panel.dlg .pcbadge{order:0}
+/* 赛前说明：标题收进卡片，变成徽章 */
+html[data-ui=pc] #ui .u-briefscr .u-top{display:none!important}
+html[data-ui=pc] #ui .u-briefscr{padding-top:calc(var(--safe-top) + 24px)!important}
+/* 统一：所有弹框同一种浅遮罩，卡片垂直居中 */
+html[data-ui=pc] body #ui .u-briefscr.u-briefscr,html[data-ui=pc] body #ui .ccscreen.ccscreen,html[data-ui=pc] body #ui .screen:has(> .panel.dlg){background:linear-gradient(rgba(10,11,16,.45),rgba(10,11,16,.25))!important}
+html[data-ui=pc] body #ui .u-briefscr.u-briefscr{justify-content:center!important;padding-top:56px!important;padding-bottom:32px!important}
+html[data-ui=pc] body #ui .u-briefscr .u-card{margin-top:0!important;margin-bottom:0!important}</style><style id=pcSet>html[data-ui=pc] .set{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px 12px!important;max-width:none!important}
+html[data-ui=pc] .set > .panel.opt{padding:8px 12px!important;min-height:32px!important}
+html[data-ui=pc] .set > .panel.opt span{display:none}
+html[data-ui=pc] .set > .panel.opt.ctrlrow,html[data-ui=pc] .set > .panel.opt.keyrow{grid-column:1/3}
+html[data-ui=pc] #ui .scroll > .set{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;max-width:900px!important;width:calc(100% - 84px)!important;margin:4px auto 12px!important;align-items:stretch!important}
+html[data-ui=pc] #ui .set > .panel.opt{width:auto!important;margin:0!important;min-height:56px;padding:8px 10px!important;box-sizing:border-box;align-items:center!important;gap:8px!important}
+html[data-ui=pc] #ui .set > .panel.opt > div:first-child{min-width:0;flex:1}
+html[data-ui=pc] #ui .set > .panel.opt > div:first-child b{font-size:14px!important}
+html[data-ui=pc] #ui .set > .panel.opt > div:first-child span{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px!important;line-height:1.4!important;margin-top:2px}
+html[data-ui=pc] #ui .set > .panel.opt.ctrlrow{grid-column:1 / -1;flex-direction:column!important;align-items:stretch!important}
+html[data-ui=pc] #ui .set .ctrlgrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;width:100%!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard{display:grid!important;grid-template-columns:112px 1fr;grid-template-areas:'i b' 'i s';align-items:center;gap:2px 10px;padding:8px!important;height:auto!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard svg{grid-area:i;width:112px!important;height:auto!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard b{grid-area:b;font-size:14px!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard span{grid-area:s;font-size:11px!important;line-height:1.4!important;display:block!important}
+html[data-ui=pc] #ui .set > .panel.opt.keyrow,html[data-ui=pc] #ui .set > .panel.opt:has([data-k=keyhint]){display:none!important}
+html[data-ui=pc] #ui .set > .note,html[data-ui=pc] #ui .set > p{grid-column:1 / -1}
+html[data-ui=pc] #ui .scroll > .set{grid-template-columns:112px repeat(2,minmax(0,1fr))!important;align-content:start;position:relative;max-width:820px!important}
+html[data-ui=pc] #ui .set .stabs{grid-column:1;grid-row:1 / span 5;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;align-self:start}
+html[data-ui=pc] #ui .set .stab{height:40px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mute);font:inherit;font-size:14px;cursor:pointer;text-align:left;padding:0 14px}
+html[data-ui=pc] #ui .set .stab.on{background:rgba(255,106,42,.14);border-color:var(--hot);color:var(--paper)}
+html[data-ui=pc] #ui .set .stab.shelp{margin-top:8px;font-size:13px}
+html[data-ui=pc] #ui .set > [data-g]{display:none!important}
+html[data-ui=pc] #ui .set[data-tab=drive] > [data-g=drive],html[data-ui=pc] #ui .set[data-tab=sound] > [data-g=sound],html[data-ui=pc] #ui .set[data-tab=view] > [data-g=view],html[data-ui=pc] #ui .set[data-tab=other] > [data-g=other]{display:flex!important}
+html[data-ui=pc] #ui .set[data-tab=other] > .note[data-g=other]{display:block!important}
+html[data-ui=pc] #ui .set > .panel.opt.keyrow,html[data-ui=pc] #ui .set > .panel.opt:has([data-k=keyhint]){display:none!important}
+html[data-ui=pc] #ui .set > .panel.opt{min-height:50px!important}
+html[data-ui=pc] #ui .set > .panel.opt > div:first-child span{display:none!important}
+html[data-ui=pc] #ui .set > .panel.opt.ctrlrow{grid-column:2 / -1!important}
+html[data-ui=pc] #ui .set > .panel.opt.ctrlrow > div:first-child span{display:none!important}
+html[data-ui=pc] #ui .set > .note{grid-column:2 / -1!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard{grid-template-columns:84px 1fr!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard svg{width:84px!important}
+html[data-ui=pc] #ui .set .shelpbox{position:absolute;inset:0 0 auto 124px;z-index:5;max-height:300px;overflow:auto;padding:14px 16px!important;display:block!important;background:#1b1d24!important}
+html[data-ui=pc] #ui .set .shelpbox .shh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+html[data-ui=pc] #ui .set .shelpbox dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px;line-height:1.5}
+html[data-ui=pc] #ui .set .shelpbox dt{color:var(--sun)}
+html[data-ui=pc] #ui .set .shelpbox dd{margin:0;color:var(--paper)}
+html[data-ui=pc] #ui .set > .panel.opt.ctrlrow{margin-top:8px!important}
+html[data-ui=pc] #ui .screen > .scroll:has(> .set){container-type:inline-size}
+html[data-ui=pc] #ui .set > .panel.opt > div:first-child b{white-space:nowrap}
+html[data-ui=pc] #ui .set > .panel.opt.ctrlrow{grid-column:2 / -1!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard b{white-space:nowrap}
+html[data-ui=pc] #ui .set .ctrlgrid{grid-template-columns:1fr!important;gap:8px!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard{display:grid!important;grid-template-columns:96px 1fr!important;grid-template-areas:'i b' 'i s'!important;align-items:center!important;gap:2px 14px!important;padding:8px 12px!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard svg{grid-area:i!important;width:96px!important;height:auto!important;aspect-ratio:120 / 64}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard b{grid-area:b!important;align-self:end;font-size:14px!important}
+html[data-ui=pc] #ui .set .ctrlgrid .ctrlcard span{grid-area:s!important;align-self:start;font-size:12px!important;line-height:1.5!important}
+html[data-ui=pc] #ui .scroll > .set{row-gap:10px!important;column-gap:10px!important}
+html[data-ui=pc] #ui .set > .panel.opt{min-height:60px!important}
+html[data-ui=pc] #ui .set > .panel.opt .seg{zoom:.9;margin-left:auto!important;flex:none}
+html[data-ui=pc] #ui .set > .panel.opt .seg button{min-width:44px}
+html[data-ui=pc] #ui .set > .panel.opt > .btn{zoom:.9;margin-left:auto!important}
+html[data-ui=pc] #ui .set > .panel.opt > div:first-child{flex:1 1 auto}
+html[data-ui=pc] #ui .set[data-tab=ver] > [data-g=ver]{display:block!important;grid-column:2 / -1;text-align:left!important;font-size:15px!important;opacity:1!important;color:var(--paper)!important;padding:16px!important;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--line)}</style><style id=pcB>/* ===== 电脑端第二轮：1 倍基准（你的屏幕 = 1 倍） =====
+   页框：左右各留 72，最宽 1440，居中；上 48、下 48。所有页面的顶栏都贴在页框顶上，位置和样式完全一样。
+   列表页内容：页框正中的 980 列，靠上排。舞台页（车库）、开屏：内容铺满页框。弹框：屏幕正中。 */
+html[data-ui=pc]{--col:980px;--edge:72px;--frame:min(calc(100% - 2 * var(--edge)),1440px);--fx:max(var(--edge),calc((100% - 1440px) / 2));--safe-x:32px;--safe-top:48px;--safe-bottom:48px;--carK:.77}
+
+/* ---- 统一顶栏：返回键 44×44、标题 28、金币靠右 ---- */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar,html[data-ui=pc] #ui .u-garage .u-top{width:var(--frame)!important;max-width:none!important;margin:0 auto!important;padding:var(--safe-top) 0 0!important;height:auto!important;min-height:0!important;box-sizing:content-box!important;left:auto!important;right:auto!important;display:flex!important;align-items:center!important;gap:16px!important;background:none!important;border:0!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back,html[data-ui=pc] #ui .u-garage .u-top > .u-back{position:relative!important;left:auto!important;top:auto!important;width:44px!important;height:44px!important;margin:0!important;flex:none!important;border-radius:8px!important;background:rgba(13,15,21,.6)!important;border:1px solid rgba(255,255,255,.16)!important;display:grid!important;place-items:center!important;padding:0!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back svg,html[data-ui=pc] #ui .u-garage .u-top > .u-back svg{width:18px!important;height:18px!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > h2,html[data-ui=pc] #ui .u-garage .u-top > h2{flex:1 1 auto!important;margin:0!important;padding:0!important;font:800 28px/44px var(--disp)!important;color:#f3f0e6!important;letter-spacing:.01em!important;text-align:left!important;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .credits,html[data-ui=pc] #ui .u-garage .u-top > .u-coins{position:relative!important;left:auto!important;right:auto!important;top:auto!important;margin:0!important;flex:none!important;display:flex!important;align-items:baseline!important;gap:4px!important;font:800 24px/44px var(--disp)!important;color:#ffd23f!important;text-shadow:0 2px 0 rgba(0,0,0,.55)!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .credits small,html[data-ui=pc] #ui .u-garage .u-top > .u-coins{font-family:var(--body)!important}
+html[data-ui=pc] #ui .u-garage .u-top > .u-coins{font-size:12px!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .u-garage .u-top > .u-coins b{font:800 24px/44px var(--disp)!important;color:#ffd23f!important;order:-1}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .credits small{font:600 12px/1 var(--body)!important;color:#9ba1ae!important;position:static!important}
+
+/* ---- 列表页（赛事 / 赛段列表 / 问阿鱼 / 设置 / 结算）：内容在 980 列，顶栏下 24 开始 ---- */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll{justify-content:flex-start!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll > .wrap:not(.guide){width:min(var(--col),var(--frame))!important;max-width:none!important;margin:24px auto var(--safe-bottom)!important;padding:0!important;box-sizing:border-box!important}
+/* 问阿鱼：内容在剩下的区域里上下居中 */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll:has(> .wrap.guide){justify-content:center!important;padding-bottom:var(--safe-top)!important}
+/* 列表页的遮罩统一：上 0.5 → 下 0.75（你在结算页定的） */
+html[data-ui=pc] body #ui .screen:not(.u-screen):not(:has(> .panel.dlg)):not(#s-title){background:linear-gradient(rgba(13,15,21,.5),rgba(13,15,21,.75))!important}
+
+/* ---- P02 赛事：赛事名再大一点（1 倍下） ---- */
+html[data-ui=pc] #ui .screen:has(.rgrid) .plate.rally .nm > :first-child{font-size:26px!important}
+
+/* ---- 弹框：× 放在卡片右侧，和卡片顶边齐平 ---- */
+html[data-ui=pc] .pcx{top:0!important;right:-64px!important;width:48px!important;height:48px!important;font:700 30px/48px system-ui,sans-serif!important}
+
+/* ---- P01 开屏 ---- */
+html[data-ui=pc] #s-title .tstat > span:has(> b){display:none!important}
+html[data-ui=pc] #s-title .logo{padding-left:var(--fx)!important;padding-right:var(--fx)!important;margin-left:0!important}
+html[data-ui=pc] #s-title .tmenu{padding:0 var(--fx) var(--safe-bottom)!important;gap:10px!important}
+html[data-ui=pc] #s-title .tstat{position:absolute!important;inset:auto 0 0 0!important;height:0!important;margin:0!important;padding:0!important}
+html[data-ui=pc] #s-title .tstat .byl{right:var(--fx)!important;bottom:calc(var(--safe-bottom) + 4px)!important;font-size:12px!important}
+html[data-ui=pc] #s-title .tstat .byl br{display:none}
+/* 分享：图标 + 文字按钮，右上角 */
+html[data-ui=pc] #s-title .tshare{position:absolute!important;top:var(--safe-top)!important;right:var(--fx)!important;left:auto!important;width:auto!important;height:44px!important;padding:0 18px 0 14px!important;display:flex!important;align-items:center!important;gap:8px!important;border-radius:4px!important;background:rgba(13,15,21,.6)!important;border:1px solid rgba(255,255,255,.16)!important;color:#f3f0e6!important;font:600 16px/1 var(--body)!important;cursor:pointer;opacity:1!important}
+html[data-ui=pc] #s-title .tshare svg{width:18px!important;height:18px!important;flex:none}
+html[data-ui=pc] #s-title .tshare:hover{border-color:#ff5a1f!important;background:rgba(255,90,31,.18)!important}
+.tsharet{display:none}
+html[data-ui=pc] #s-title .tsharet{display:inline;white-space:nowrap;writing-mode:horizontal-tb}
+/* 右下版（和手机横屏一样）：主按钮和四个小按钮靠右；作者署名换到左下 */
+html[data-ui=pc]:not([data-tpos=l]) #s-title .tmenu{align-items:flex-end!important}
+html[data-ui=pc]:not([data-tpos=l]) #s-title .tmenu > .row{justify-content:flex-end!important}
+html[data-ui=pc]:not([data-tpos=l]) #s-title .tstat .byl{right:auto!important;left:var(--fx)!important}
+
+/* ---- P05 车库：舞台页，宽列；车和阿鱼在左边，信息卡在右边，箭头在两侧，序号在底部正中 ---- */
+html[data-ui=pc] #ui .u-garage .u-body{position:relative!important;width:var(--frame)!important;max-width:none!important;margin:0 auto!important;padding:0!important;display:block!important;flex:1 1 auto!important;min-height:0}
+html[data-ui=pc] #ui .u-garage .u-stage{position:absolute!important;inset:0 0 var(--safe-bottom) 0!important;width:auto!important;height:auto!important;margin:0!important}
+html[data-ui=pc] #ui .u-garage .u-turn{left:32%!important}
+html[data-ui=pc] #ui .u-garage .u-arr{top:calc(50% - var(--safe-bottom) / 2)!important;margin-top:-28px!important}
+html[data-ui=pc] #ui .u-garage .u-arr.l{left:0!important}
+html[data-ui=pc] #ui .u-garage .u-arr.r{right:0!important}
+html[data-ui=pc] #ui .u-garage .u-info{position:absolute!important;right:64px!important;top:calc(50% - var(--safe-bottom) / 2)!important;transform:translateY(-50%)!important;margin:0!important;z-index:3}
+html[data-ui=pc] #ui .u-garage .u-idx{position:fixed!important;left:50%!important;top:auto!important;bottom:var(--safe-bottom)!important;transform:translateX(-50%)!important;font-size:14px!important;color:rgba(255,236,200,.75)!important}
+
+/* ---- P09 设置：照手机横屏的样式（左边分组，右边两列），电脑尺寸 ---- */
+html[data-ui=pc] #ui .scroll > .set{width:min(var(--col),var(--frame))!important;max-width:none!important;margin:24px auto var(--safe-bottom)!important;grid-template-columns:160px repeat(2,minmax(0,1fr))!important;row-gap:12px!important;column-gap:12px!important}
+html[data-ui=pc] #ui .set .stabs{gap:8px!important}
+html[data-ui=pc] #ui .set .stab{height:48px!important;font-size:16px!important;padding:0 18px!important;border:0!important;background:rgba(13,15,21,.72)!important;border-radius:8px!important}
+html[data-ui=pc] #ui .set .stab.on{background:rgba(255,90,31,.2)!important;box-shadow:inset 0 0 0 1px #ff5a1f!important;color:#f3f0e6!important}
+html[data-ui=pc] #ui .set .stab.shelp{margin-top:12px!important;font-size:14px!important}
+html[data-ui=pc] #ui .set > .panel.opt{min-height:72px!important;padding:12px 20px!important;border:0!important;border-radius:8px!important;background:linear-gradient(135deg,rgba(27,30,40,.94),rgba(13,15,21,.94))!important;box-shadow:none!important}
+html[data-ui=pc] #ui .set > .panel.opt > div:first-child b{font-size:16px!important}
+html[data-ui=pc] #ui .set > .panel.opt .seg,html[data-ui=pc] #ui .set > .panel.opt > .btn{zoom:1!important}
+html[data-ui=pc] #ui .set > .panel.opt .seg button{min-width:52px!important;height:36px!important;font-size:15px!important}
+html[data-ui=pc] #ui .set[data-tab=ver] > [data-g=ver]{background:linear-gradient(135deg,rgba(27,30,40,.94),rgba(13,15,21,.94))!important;border:0!important;padding:20px 24px!important}
+html[data-ui=pc] #ui .set .shelpbox{inset:0 0 auto 172px!important;max-height:none!important;padding:20px 24px!important;border:0!important;border-radius:8px!important;background:linear-gradient(135deg,rgba(27,30,40,.98),rgba(13,15,21,.98))!important;box-shadow:0 18px 50px rgba(0,0,0,.5)!important}
+html[data-ui=pc] #ui .set .shelpbox dl{font-size:14px!important;line-height:1.6!important;gap:8px 16px!important}
+/* 电脑（鼠标键盘）：不显示手机的操作方式，显示键盘按键；平板（触屏）反过来 */
+html[data-ui=pc][data-desk] #ui .set > .panel.opt.ctrlrow{display:none!important}
+html[data-ui=pc][data-desk] #ui .set[data-tab=drive] > .panel.opt.keyrow,html[data-ui=pc][data-desk] #ui .set[data-tab=drive] > .panel.opt:has([data-k=keyhint]){display:flex!important}
+html[data-ui=pc] #ui .set > .panel.opt.keyrow{grid-column:2 / -1!important;flex-direction:column!important;align-items:stretch!important}
+html[data-ui=pc] #ui .set > .panel.opt.keyrow > div:first-child span{display:block!important;font-size:13px!important;color:#9ba1ae!important;margin-top:4px}
+html[data-ui=pc]:not([data-desk]) #ui .set > .panel.opt.keyrow,html[data-ui=pc]:not([data-desk]) #ui .set > .panel.opt:has([data-k=keyhint]){display:none!important}
+
+/* ---- 修正与统一 ---- */
+html[data-ui=pc] #ui .u-garage{padding:0!important}
+html[data-ui=pc] #s-title .tmenu > .tstat{width:auto!important;max-width:none!important}
+/* 弹框规则：没有顶栏；用 × 关；底部只放主操作（「返回」交给 ×） */
+html[data-ui=pc] #ui .screen.ccscreen:not(.u-screen) > .bar{display:none!important}
+html[data-ui=pc] #ui .ccscreen .cacts .btn[data-a=cardback]{display:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn:not(.go){display:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn.go{flex:1 1 auto!important;width:100%!important}
+</style><style id=pcHud>/* landscape */
+html[data-ui=pc] #h-tr,html[data-ui=pc] #h-br,html[data-ui=pc] #h-mid{translate:-72px 4px}
+html[data-ui=pc] body #h-snd{top:calc(var(--st) + 9px)!important;right:var(--gr)!important}
+html[data-ui=pc] body #h-ori{top:calc(var(--st) + 47px)!important;right:calc(var(--gr) - 4px)!important}
+html[data-ui=pc] body #h-pause{top:calc(var(--st) + 78px)!important;left:calc(var(--gl) + 6px)!important;right:auto!important}
+html[data-ui=pc] #h-notes{transform:translateX(-50%) scale(.55)!important}
+html[data-ui=pc] #h-radio{translate:-6px -5px;scale:.87;transform-origin:0 50%}
+html[data-ui=pc] #h-tr{display:none!important}
+html[data-ui=pc] #hud:not([hidden]) #f-gauge{display:flex!important;left:auto!important;right:calc(var(--gr) + 14px)!important;top:8px!important;width:68px!important;height:68px!important;translate:none!important;scale:none!important}
+html[data-ui=pc] #hud #h-tl,html[data-ui=pc] #hud #h-bl,html[data-ui=pc] #hud #h-br,html[data-ui=pc] #hud #h-mid,html[data-ui=pc] #hud #h-mlab{display:none!important}
+html[data-ui=pc] #hud:not([hidden]) #f-rk,html[data-ui=pc] #hud:not([hidden]) #f-mid{display:flex!important}
+html[data-ui=pc] #hud #h-map{display:block!important;left:var(--gl)!important;top:10px!important;width:52px!important;height:52px!important;border-radius:50%!important;translate:none!important}
+html[data-ui=pc] #hud #f-rk{left:calc(var(--gl) + 58px)!important;right:auto!important;top:4px!important;width:64px!important;height:64px!important;translate:none!important;scale:none!important;gap:4px!important}
+html[data-ui=pc] #hud #f-rk b{font-size:26px!important}
+html[data-ui=pc] #hud #h-pause{left:var(--gl)!important;top:76px!important;right:auto!important;bottom:auto!important;translate:none!important;scale:none!important}
+html[data-ui=pc] #hud #f-mid{left:calc(var(--gl) + 38px)!important;top:74px!important;transform:none!important;translate:none!important;scale:.62!important;transform-origin:0 0!important;align-items:flex-start!important}
+html[data-ui=pc] #hud #h-snd{right:calc(var(--gr) + 14px)!important;left:auto!important;top:84px!important;translate:none!important}
+html[data-ui=pc] #hud #h-ori{right:calc(var(--gr) + 52px)!important;left:auto!important;top:84px!important;translate:none!important}
+html[data-ui=pc] #hud canvas#h-map{display:block!important;left:var(--gl)!important;top:10px!important;width:52px!important;height:52px!important;border-radius:50%!important;translate:none!important;scale:none!important;zoom:1!important;background:rgba(0,0,0,.35)!important}
+html[data-ui=pc] #hud #h-pause{top:70px!important}
+html[data-ui=pc] #hud #h-ori{right:calc(var(--gr) - 22px)!important;top:24px!important;width:22px!important;height:22px!important}
+html[data-ui=pc] #hud #h-snd{right:calc(var(--gr) - 12px)!important;top:66px!important}
+html[data-ui=pc] #hud #h-radio{translate:-7px -47px!important;scale:.64!important;transform-origin:0 0!important}
+html[data-ui=pc] #hud #h-snd{right:calc(var(--gr) - 15px)!important;top:60px!important}
+html[data-ui=pc] #hud #h-pause{top:73px!important}
+/* L09 比赛画面 */
+html[data-ui=pc] #hud #h-radio{translate:-20px -33px!important}
+html[data-ui=pc] #hud #h-count{translate:-9px -45px!important;scale:.9!important}
+html[data-ui=pc] #hud #h-pop{translate:-1px -3px!important}
+/* L09 阿鱼对讲：最宽不超过屏幕的 1/4；关闭键放大 */
+html[data-ui=pc] #hud #h-radio{max-width:calc(25vw / .64)!important;width:max-content;translate:-18px -33px!important}
+html[data-ui=pc] #hud #h-radio p{white-space:normal!important}
+html[data-ui=pc] #hud #h-share{display:grid;place-items:center;position:absolute;right:calc(var(--gr) - 15px);top:98px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.38);color:#fff;pointer-events:auto;cursor:pointer;padding:0;z-index:5}
+html[data-ui=pc] #hud #h-share svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2}
+html[data-ui=pc] #hud #h-share svg circle{fill:currentColor;stroke:none}
+/* L09：分享键放右上角，横竖屏键和声音键往下一排 */
+html[data-ui=pc] #hud #h-share{right:calc(var(--gr) - 24px)!important;top:25px!important}
+html[data-ui=pc] #hud #h-ori{right:calc(var(--gr) - 6px)!important;top:77px!important}
+html[data-ui=pc] #hud #h-snd{right:calc(var(--gr) + 41px)!important;top:82px!important}
+html[data-ui=pc] body:has(#ui > .screen) #hud #h-share{display:none!important}
+html[data-ui=pc] #hud #h-share{z-index:auto!important}
+html[data-ui=pc] #hud #h-share{right:max(calc(var(--gr) - 24px),calc(var(--sar) + 18px))!important}
+html[data-ui=pc] #hud #h-ori{right:max(calc(var(--gr) - 6px),calc(var(--sar) + 10px))!important}
+html[data-ui=pc] #hud #h-radio .rx.h44::after{width:68px;height:68px}</style><style id=pcC>/* ===== 电脑端第三轮 ===== */
+
+/* ---- 间距：顶栏下 48；内容块之间 32；问阿鱼也从顶栏下开始排 ---- */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll > .wrap:not(.guide){margin-top:48px!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll > .wrap:not(.guide) > * + *{margin-top:32px!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll:has(> .wrap.guide){justify-content:flex-start!important;padding-bottom:0!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll > .wrap.guide{margin-top:48px!important}
+
+/* ---- P03 赛段卡：小地图 + 天气在左；名字、介绍、奖牌时间在中；状态右上、出发右下；去掉编号小字 ---- */
+html[data-ui=pc] #ui .panel.stg{display:grid!important;grid-template-columns:76px minmax(0,1fr) auto!important;grid-template-rows:auto auto auto!important;column-gap:16px!important;row-gap:4px!important;align-items:start!important;padding:16px 16px 14px!important}
+html[data-ui=pc] #ui .panel.stg > .stg-map,html[data-ui=pc] #ui .panel.stg > .mid{display:contents!important}
+html[data-ui=pc] #ui .panel.stg > .stg-map > canvas{grid-column:1!important;grid-row:1 / 3!important;width:76px!important;height:76px!important;position:static!important}
+html[data-ui=pc] #ui .panel.stg > .mid > .ss{display:none!important}
+html[data-ui=pc] #ui .panel.stg > .mid > b{grid-column:2!important;grid-row:1!important;margin:0!important}
+html[data-ui=pc] #ui .panel.stg > .mid > .blurb{grid-column:2!important;grid-row:2!important;margin:0!important}
+html[data-ui=pc] #ui .panel.stg > .mid > .meta:not(.blurb){grid-column:1!important;grid-row:3!important;margin:4px 0 0!important;font-size:12px!important;white-space:nowrap!important;align-self:center!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .panel.stg > .mid > .tg{grid-column:2!important;grid-row:3!important;margin:4px 0 0!important;align-self:center!important}
+html[data-ui=pc] #ui .panel.stg > .stg-map > .best{grid-column:3!important;grid-row:1!important;justify-self:end!important;align-self:start!important;position:static!important;inset:auto!important;transform:none!important;margin:0!important;font-size:18px!important;line-height:1.2!important;background:none!important;padding:0!important}
+html[data-ui=pc] #ui .panel.stg > .stg-map > .best *{font-size:18px!important}
+html[data-ui=pc] #ui .panel.stg > .btn{grid-column:3!important;grid-row:2 / 4!important;align-self:end!important;justify-self:end!important;margin:0!important}
+
+/* ---- P05 车库：阿鱼、车、信息卡收成一组放中间；箭头对称在这组两边；序号在这组正下方 ---- */
+html[data-ui=pc]{--carK:.89}
+html[data-ui=pc] #ui .u-garage .u-turn{left:calc(50% - 264px)!important;top:calc(50% - 23px)!important}
+html[data-ui=pc] #ui .u-garage .u-info{left:calc(50% + 127px)!important;right:auto!important}
+html[data-ui=pc] #ui .u-garage .u-arr{top:50%!important}
+html[data-ui=pc] #ui .u-garage .u-arr.l{left:max(0px,calc(50% - 615px))!important}
+html[data-ui=pc] #ui .u-garage .u-arr.r{right:max(0px,calc(50% - 615px))!important}
+html[data-ui=pc] #ui .u-garage .u-idx{bottom:auto!important;top:calc(50% + 266px)!important}
+
+/* ---- 弹框：卡片更深；标题在最上、副信息在标题下；次要按钮浅一档，看得出一个个按钮 ---- */
+html[data-ui=pc] #ui .panel.dlg,html[data-ui=pc] #ui .u-briefscr .u-card,html[data-ui=pc] #ui .ccscreen .ccard{background:linear-gradient(135deg,rgba(20,22,30,.98),rgba(9,10,14,.98))!important}
+html[data-ui=pc] #ui .panel.dlg{gap:8px!important;padding:28px!important}
+html[data-ui=pc] #ui .panel.dlg > h2{order:-2!important;margin:0!important;line-height:1.15!important}
+html[data-ui=pc] #ui .panel.dlg > span.pix{order:-1!important;margin:0 0 16px!important;color:#ff7a3d!important}
+html[data-ui=pc] #ui .panel.dlg .prow{gap:8px!important}
+html[data-ui=pc] #ui .panel.dlg .btn:not(.go),html[data-ui=pc] #ui .scroll > .wrap .btn:not(.go):not(.sm):not(.back){background:rgba(255,255,255,.1)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)!important;color:#f3f0e6!important;border:0!important}
+html[data-ui=pc] #ui .panel.dlg .btn:not(.go):hover,html[data-ui=pc] #ui .scroll > .wrap .btn:not(.go):not(.sm):not(.back):hover{background:rgba(255,90,31,.22)!important;box-shadow:inset 0 0 0 1px #ff5a1f!important}
+html[data-ui=pc] #ui .panel.dlg .btn.go{margin-top:8px!important}
+/* 弹框大标题（赛前说明、我的座驾）：和「已暂停」「驾驶说明」一样 */
+.pctitle{display:none}
+html[data-ui=pc] .pctitle{display:block;font:900 40px/1.15 var(--disp);color:#f3f0e6;margin:0 0 6px}
+html[data-ui=pc] #ui .u-briefscr .pcbadge{display:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap{color:#ff7a3d!important;margin:0 0 2px!important}
+html[data-ui=pc] #ui .u-briefscr .u-title{font-size:24px!important;font-weight:800!important;line-height:1.3!important;margin:0 0 10px!important}
+html[data-ui=pc] #ui .u-briefscr .u-head{padding-bottom:16px!important;margin-bottom:16px!important;border-bottom:1px solid rgba(255,255,255,.08)!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal b{font-size:18px!important;line-height:1.35!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal span{display:block!important;margin-bottom:2px!important}
+.u-gnote{display:block;font-size:12px;color:#9ba1ae;margin-top:2px}
+html[data-ui=pc] #ui .u-briefscr .u-gnote{font-size:13px}
+
+/* ---- P06 座驾卡：只讲现在这辆车，看履历；不翻车、不改装、不放性能条（这些在车库） ---- */
+.crec{display:none}
+html[data-ui=pc] #ui .ccscreen .ccard{width:1040px!important;max-width:calc(100vw - 160px)!important;display:grid!important;grid-template-columns:480px minmax(0,1fr)!important;grid-template-rows:auto 1fr!important;column-gap:32px!important;row-gap:16px!important;padding:28px 32px 32px!important;box-sizing:border-box!important}
+html[data-ui=pc] #ui .ccscreen .ccard > .pctitle{grid-column:1 / -1!important;grid-row:1!important;margin:0!important}
+html[data-ui=pc] #ui .ccscreen .ccard > .cstage{grid-column:1!important;grid-row:2!important;width:480px!important;height:360px!important;margin:0!important}
+html[data-ui=pc] #ui .ccscreen .ccard > .cinfo{grid-column:2!important;grid-row:2!important;width:auto!important;display:flex!important;flex-direction:column!important;gap:16px!important;margin:0!important}
+html[data-ui=pc] #ui .ccscreen .ccnav,html[data-ui=pc] #ui .ccscreen .ccnum,html[data-ui=pc] #ui .ccscreen .ccmod,html[data-ui=pc] #ui .ccscreen .ccsw,html[data-ui=pc] #ui .ccscreen .cstats,html[data-ui=pc] #ui .ccscreen .cpaint2{display:none!important}
+html[data-ui=pc] #ui .ccscreen .crec{display:flex!important;flex-direction:column;gap:12px;order:2}
+html[data-ui=pc] #ui .ccscreen .cinfo > div:first-child{order:1}
+html[data-ui=pc] #ui .ccscreen .cspecs{order:3;display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:8px!important;margin:0!important}
+html[data-ui=pc] #ui .ccscreen .cspecs .csp{width:auto!important;height:auto!important;padding:6px 10px!important;background:rgba(255,255,255,.05)!important;border-radius:4px!important}
+html[data-ui=pc] #ui .ccscreen .cspecs .csp b{font-size:20px!important;line-height:1.3!important}
+html[data-ui=pc] #ui .ccscreen .cacts{order:4;margin-top:auto!important}
+html[data-ui=pc] #ui .ccscreen .crh{font:400 12px/1.4 var(--pix);color:#ffd23f;letter-spacing:.06em}
+html[data-ui=pc] #ui .ccscreen .crn{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+html[data-ui=pc] #ui .ccscreen .crn > div{background:rgba(255,255,255,.07);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+html[data-ui=pc] #ui .ccscreen .crn b{font:800 32px/1.1 var(--disp);color:#f3f0e6}
+html[data-ui=pc] #ui .ccscreen .crn span{font-size:12px;color:#9ba1ae}
+html[data-ui=pc] #ui .ccscreen .crl{display:flex;flex-direction:column;gap:4px}
+html[data-ui=pc] #ui .ccscreen .crr{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.3);border-radius:4px;padding:6px 10px;font-size:14px;color:#f3f0e6}
+html[data-ui=pc] #ui .ccscreen .crr span:not(.medal){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui=pc] #ui .ccscreen .crr b{font:800 18px/1 var(--disp);color:#ffd23f}
+html[data-ui=pc] #ui .ccscreen .crmore,html[data-ui=pc] #ui .ccscreen .crnone,html[data-ui=pc] #ui .ccscreen .crnote{margin:0;font-size:13px;color:#9ba1ae}
+html[data-ui=pc] #ui .ccscreen .crnote{font-size:12px;color:#7d8391}
+
+/* ---- P09 设置：一级分组去掉底色，只用文字；选中的橙字 + 左边橙色竖线 ---- */
+html[data-ui=pc] #ui .set .stab{background:none!important;box-shadow:none!important;border-radius:0!important;border-left:3px solid rgba(255,255,255,.12)!important;color:#c9ccd4!important;text-align:left!important;justify-content:flex-start!important;padding:0 16px!important;text-shadow:0 1px 2px rgba(0,0,0,.6)!important}
+html[data-ui=pc] #ui .set .stab:hover{color:#f3f0e6!important;border-left-color:rgba(255,255,255,.35)!important}
+html[data-ui=pc] #ui .set .stab.on{background:linear-gradient(90deg,rgba(255,90,31,.18),rgba(255,90,31,0))!important;border-left-color:#ff5a1f!important;color:#ff7a3d!important;font-weight:700!important;box-shadow:none!important}
+html[data-ui=pc] #ui .set .stab.shelp{border-left-color:transparent!important;color:#9ba1ae!important;text-decoration:underline;text-underline-offset:4px}
+
+/* ---- P10 比赛画面：顶部用手机横屏那套（小地图 + 名次、暂停 + 用时、速度表），按电脑放大 ---- */
+html[data-ui=pc] #hud{zoom:1.5;--gl:48px;--gr:48px}
+html[data-ui=pc] #hud #h-keys{zoom:.6667}
+html[data-ui=lp] .u-gnote{display:none}
+</style><style id=pcD>/* ===== 电脑端第四轮 ===== */
+
+/* ---- P01 开屏：按钮整组往上提，主按钮和四个小按钮之间拉开 ---- */
+html[data-ui=pc] #s-title .tmenu{padding-bottom:88px!important;gap:40px!important}
+
+/* ---- 弹框背景：上 0.33 → 下 0.9（你在赛前说明定的），所有弹框一样 ---- */
+html[data-ui=pc] body #ui .u-briefscr.u-briefscr,html[data-ui=pc] body #ui .ccscreen.ccscreen,html[data-ui=pc] body #ui .screen:has(> .panel.dlg){background:linear-gradient(rgba(10,11,16,.33),rgba(10,11,16,.9))!important}
+
+/* ---- P04 赛前说明：放宽；分成三块：解锁条件 / 本段目标 / 本段奖牌线；「第几段」放到标题右边，不放第一行 ---- */
+html[data-ui=pc] #ui .u-briefscr .u-card{width:600px!important;max-width:calc(100vw - 160px)!important;padding:32px!important;position:relative!important}
+html[data-ui=pc] #ui .u-briefscr .u-card > .pctitle{margin:0 0 8px!important}
+html[data-ui=pc] #ui .u-briefscr .u-head{display:flex!important;flex-direction:column!important;padding:0 0 24px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.08)!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap{position:absolute!important;top:46px!important;right:32px!important;margin:0!important;font:400 14px/1 var(--body)!important;letter-spacing:0!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .u-briefscr .u-title{font-size:26px!important;margin:0 0 12px!important}
+html[data-ui=pc] #ui .u-briefscr .u-chips{gap:8px!important}
+html[data-ui=pc] #ui .u-briefscr .u-chips span{font-size:13px!important;padding:4px 10px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals{display:flex!important;flex-direction:column!important;gap:0!important;margin:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal,html[data-ui=pc] #ui .u-briefscr .u-goal:first-child{background:none!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.08)!important;border-radius:0!important;padding:20px 0!important;margin:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > span,html[data-ui=pc] #ui .u-briefscr .u-cap2{display:block!important;font:700 14px/1.4 var(--body)!important;letter-spacing:0!important;color:#ffd23f!important;margin:0 0 8px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b{font:600 20px/1.45 var(--body)!important;color:#f3f0e6!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b .num{font:800 22px/1 var(--disp)!important;color:#ffd23f!important;margin-left:6px}
+html[data-ui=pc] #ui .u-briefscr .u-gnote{font-size:14px!important;margin-top:6px!important}
+html[data-ui=pc] #ui .u-briefscr .u-medals{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:8px!important;padding:20px 0 0!important;margin:0!important;background:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2{grid-column:1 / -1!important;display:flex!important;align-items:baseline!important;gap:10px!important;margin:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2 small{font:400 13px/1 var(--body);color:#9ba1ae}
+html[data-ui=pc] #ui .u-briefscr .u-cap2 em{margin-left:auto!important;font:400 13px/1 var(--body)!important;color:#9ba1ae!important;font-style:normal!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow{display:grid!important;grid-template-columns:auto 1fr!important;grid-template-rows:auto auto!important;align-items:center!important;column-gap:8px!important;row-gap:4px!important;padding:12px 14px!important;background:rgba(255,255,255,.06)!important;border-radius:4px!important;margin:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > span:not(.medal){font-size:14px!important;color:#c9ccd4!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > b.num{grid-column:1 / -1!important;font-size:26px!important;line-height:1!important;text-align:left!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > em{grid-column:1 / -1!important;font-size:12px!important}
+html[data-ui=pc] #ui .u-briefscr .u-best{display:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts{margin-top:28px!important}
+
+/* ---- P05 车库：阿鱼站到车的左下方，名字在他右边；箭头、信息卡稍微上提 ---- */
+html[data-ui=pc] #ui .u-garage .u-turn{left:calc(50% - 250px)!important;top:calc(50% - 4px)!important}
+html[data-ui=pc] #ui .u-garage .u-owner{translate:-62px 147px!important}
+html[data-ui=pc] #ui .u-garage .u-ownlbl{translate:25px 120px!important}
+html[data-ui=pc] #ui .u-garage .u-arr{translate:0 -32px!important}
+html[data-ui=pc] #ui .u-garage .u-info{translate:0 -17px!important}
+
+/* ---- P06 座驾卡：履历的数字带单位和说明；成绩表有表头 ---- */
+html[data-ui=pc] #ui .ccscreen .crn b small{font:600 14px/1 var(--body);color:#c9ccd4;margin-left:2px}
+html[data-ui=pc] #ui .ccscreen .crl{gap:2px!important}
+html[data-ui=pc] #ui .ccscreen .crh2,html[data-ui=pc] #ui .ccscreen .crr{display:grid!important;grid-template-columns:minmax(0,1fr) 88px 72px!important;align-items:center!important;gap:8px!important}
+html[data-ui=pc] #ui .ccscreen .crh2{font-size:12px;color:#9ba1ae;padding:0 10px 4px}
+html[data-ui=pc] #ui .ccscreen .crh2 span:nth-child(n+2),html[data-ui=pc] #ui .ccscreen .crr b,html[data-ui=pc] #ui .ccscreen .crr em{text-align:right!important}
+html[data-ui=pc] #ui .ccscreen .crr em{font-style:normal;font-size:13px;color:#c9ccd4;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+
+/* ---- P09 设置说明：浮在右边，点别的分组会自己关 ---- */
+
+/* ---- P10 比赛画面：你调的位置 ---- */
+html[data-ui=pc] #hud #h-pause{translate:-15px 19px!important}
+html[data-ui=pc] #hud #f-mid{translate:2px 19px!important}
+html[data-ui=pc] #hud #h-map,html[data-ui=pc] #hud canvas#h-map{translate:-13px 4px!important;scale:1.1!important}
+html[data-ui=pc] #hud #f-rk{translate:-4px 13px!important}
+html[data-ui=pc] #hud #h-snd{translate:67px -6px!important;scale:1.1!important}
+
+/* ---- P11 暂停：间距放大一点 ---- */
+html[data-ui=pc] #ui .panel.dlg{gap:12px!important;padding:32px!important}
+html[data-ui=pc] #ui .panel.dlg .prow{gap:12px!important}
+html[data-ui=pc] #ui .panel.dlg > span.pix{margin:-4px 0 12px!important}
+html[data-ui=pc] #ui .panel.dlg .btn.go{margin-top:12px!important}
+
+/* ---- P12 结算：成绩条和下面的明细挨近（同一件事的两块用 8） ---- */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll > .wrap:not(.guide) > .res{margin-top:8px!important}
+</style><style id=pcE>/* ===== 电脑端第五轮 ===== */
+
+/* ---- 所有页面的返回键加亮：深底 + 亮边 + 白色箭头，任何地图上都看得见 ---- */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back,html[data-ui=pc] #ui .u-garage .u-top > .u-back{background:rgba(13,15,21,.78)!important;border:1px solid rgba(255,255,255,.4)!important;color:#fff!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back svg,html[data-ui=pc] #ui .u-garage .u-top > .u-back svg{width:20px!important;height:20px!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back:hover,html[data-ui=pc] #ui .u-garage .u-top > .u-back:hover{border-color:#ff5a1f!important;background:rgba(255,90,31,.25)!important}
+
+/* ---- P03 赛段列表：赛事头图和下面的赛段是同一件事，挨近（8） ---- */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll > .wrap:not(.guide) > .rhead + *{margin-top:8px!important}
+
+/* ---- P05 车库：「1 / 11」放到信息卡正下方 ---- */
+html[data-ui=pc] #ui .u-garage .u-idx{left:calc(50% + 319px)!important;top:calc(50% + 248px)!important}
+
+/* ---- 分享游戏页：内容放大、放宽到 1280；链接在左、海报在右，顶边对齐 ---- */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .scroll > .wrap.pwrap:not(.guide){width:min(1280px,var(--frame))!important;grid-template-columns:300px minmax(0,1fr)!important;grid-template-rows:auto auto!important;column-gap:24px!important;row-gap:16px!important;align-items:start!important}
+html[data-ui=pc] #ui .scroll > .wrap.pwrap > *{margin:0!important}
+html[data-ui=pc] #ui .pwrap .sintro{grid-column:1 / -1!important;grid-row:1!important;font-size:20px!important;color:#c9ccd4!important;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+html[data-ui=pc] #ui .pwrap .slink{grid-column:1!important;grid-row:2!important;width:auto!important}
+html[data-ui=pc] #ui .pwrap .sposter{grid-column:2!important;grid-row:2!important;width:auto!important}
+html[data-ui=pc] #ui .pwrap .sway{padding:20px!important;gap:14px!important;border:0!important;border-radius:8px!important;background:linear-gradient(135deg,rgba(20,22,30,.96),rgba(9,10,14,.96))!important}
+html[data-ui=pc] #ui .pwrap .swh{font-size:18px!important;gap:10px!important}
+html[data-ui=pc] #ui .pwrap .swh b{width:28px!important;height:28px!important;font-size:16px!important}
+html[data-ui=pc] #ui .pwrap .surl{font-size:15px!important;padding:12px 14px!important}
+html[data-ui=pc] #ui .pwrap .sway .btn.go{height:52px!important;font-size:20px!important}
+html[data-ui=pc] #ui .pwrap .sway .pvpick button{font-size:15px!important}
+html[data-ui=pc] #ui .pwrap .sposter #posterimg,html[data-ui=pc] #ui .pwrap .sposter #pvload{max-width:100%!important}
+</style><style id=pcF>/* ===== 电脑端第六轮：赛前说明、座驾卡定稿；弹框字号规矩（小标题 17 黄色、正文 18～22、最小 14） ===== */
+/* 赛前说明：加宽到 880，左右两栏；左「解锁条件 / 本段目标」，右「本段奖牌线 / 你的最好成绩」 */
+html[data-ui=pc] #ui .u-briefscr .u-card{width:880px!important;display:grid!important;grid-template-columns:1fr 1fr!important;column-gap:48px!important;row-gap:0!important;padding:36px 40px 40px!important}
+html[data-ui=pc] #ui .u-briefscr .u-card > .pctitle{grid-column:1 / -1!important;margin:0 0 10px!important}
+html[data-ui=pc] #ui .u-briefscr .u-head{grid-column:1 / -1!important;padding:0 0 28px!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap{top:52px!important;right:40px!important;font-size:16px!important;color:#ff7a3d!important}
+html[data-ui=pc] #ui .u-briefscr .u-title{font-size:32px!important;margin:0 0 14px!important}
+html[data-ui=pc] #ui .u-briefscr .u-chips span{font-size:15px!important;padding:6px 12px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals{grid-column:1!important;grid-row:3 / span 2!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal,html[data-ui=pc] #ui .u-briefscr .u-goal:first-child{padding:24px 0!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal:last-child{border-bottom:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > span,html[data-ui=pc] #ui .u-briefscr .u-cap2{font-size:17px!important;margin:0 0 10px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b{font-size:22px!important;line-height:1.5!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b .num{font-size:28px!important}
+html[data-ui=pc] #ui .u-briefscr .u-gnote{font-size:16px!important;margin-top:8px!important}
+html[data-ui=pc] #ui .u-briefscr .u-medals{grid-column:2!important;grid-row:3!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:24px 0 0!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2 small{font-size:15px!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2 em{display:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow{display:flex!important;align-items:center!important;gap:12px!important;padding:12px 18px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > span:not(.medal){font-size:18px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > b.num{margin-left:auto!important;font-size:30px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > em{order:3!important;font-size:14px!important}
+html[data-ui=pc] #ui .u-briefscr .u-best{grid-column:2!important;grid-row:4!important;display:flex!important;align-items:baseline!important;gap:14px!important;padding:18px 18px 0!important;margin:0!important;border:0!important;background:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-best span{font-size:16px!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .u-briefscr .u-best b{font-size:26px!important;margin-left:auto!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts{grid-column:1 / -1!important;margin-top:36px!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn.go{height:64px!important;font-size:28px!important}
+
+/* 座驾卡：加宽到 1120；右边分三块，每块有标题：这辆车 / 履历 / 最好成绩 */
+html[data-ui=pc] #ui .ccscreen .ccard{width:1120px!important;grid-template-columns:500px minmax(0,1fr)!important;column-gap:44px!important;row-gap:20px!important;padding:36px 40px 40px!important}
+html[data-ui=pc] #ui .ccscreen .ccard > .cstage{width:500px!important;height:420px!important}
+html[data-ui=pc] #ui .ccscreen .ccard > .cinfo{gap:32px!important}
+html[data-ui=pc] #ui .ccscreen .cinfo > div:first-child::before{content:'这辆车';display:block;font:700 17px/1.4 var(--body);color:#ffd23f;margin-bottom:10px}
+html[data-ui=pc] #ui .ccscreen .cmodel{font-size:20px!important;line-height:1.4!important}
+html[data-ui=pc] #ui .ccscreen .ceng{font-size:15px!important;line-height:1.5!important;margin-top:4px!important}
+html[data-ui=pc] #ui .ccscreen .cspecs{order:1!important;margin-top:-18px!important}
+html[data-ui=pc] #ui .ccscreen .cspecs .csp{padding:10px 14px!important}
+html[data-ui=pc] #ui .ccscreen .cspecs .csp span{font-size:14px!important}
+html[data-ui=pc] #ui .ccscreen .cspecs .csp b{font-size:26px!important}
+html[data-ui=pc] #ui .ccscreen .crec{order:2!important;gap:14px!important}
+html[data-ui=pc] #ui .ccscreen .crh{font:700 17px/1.4 var(--body)!important;color:#ffd23f!important;letter-spacing:0!important}
+html[data-ui=pc] #ui .ccscreen .crn{gap:10px!important}
+html[data-ui=pc] #ui .ccscreen .crn > div{padding:14px 16px!important}
+html[data-ui=pc] #ui .ccscreen .crn b{font-size:40px!important}
+html[data-ui=pc] #ui .ccscreen .crn b small{font-size:17px!important}
+html[data-ui=pc] #ui .ccscreen .crn span{font-size:14px!important}
+html[data-ui=pc] #ui .ccscreen .crl{margin-top:18px!important;gap:4px!important}
+html[data-ui=pc] #ui .ccscreen .crh2{font-size:17px!important;font-weight:700!important;color:#ffd23f!important;padding:0 14px 6px!important;grid-template-columns:minmax(0,1fr) 110px 90px!important}
+html[data-ui=pc] #ui .ccscreen .crh2 span:nth-child(n+2){font-size:14px!important;font-weight:400!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .ccscreen .crr{font-size:17px!important;padding:12px 14px!important;grid-template-columns:minmax(0,1fr) 110px 90px!important}
+html[data-ui=pc] #ui .ccscreen .crr b{font-size:24px!important}
+html[data-ui=pc] #ui .ccscreen .crr em{font-size:15px!important}
+html[data-ui=pc] #ui .ccscreen .crnote,html[data-ui=pc] #ui .ccscreen .crmore,html[data-ui=pc] #ui .ccscreen .crnone{font-size:14px!important}
+
+/* 座驾卡：车放大，填满左半边；阿鱼往左下让一点 */
+html[data-ui=pc] #ui .ccscreen .ccard .cstage #turn{scale:1.5!important;translate:-90px -90px!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage .cfloor{translate:-40px 6px!important;scale:1.35 1!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage .cown2{translate:-44px 10px!important;scale:1.15!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage .cownlbl{translate:-44px 22px!important;font-size:14px!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage .cbub2{translate:-44px 4px!important;font-size:14px!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage .cbadge{font-size:14px!important;padding:4px 10px!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cacts .btn{height:60px!important;font-size:26px!important}
+
+/* 驾驶说明：同一套字号；卡片加宽到 600 */
+html[data-ui=pc] #ui .panel.dlg:has(> .keys){width:600px!important;max-width:calc(100vw - 160px)!important;padding:36px 40px 40px!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > p{font-size:18px!important;line-height:1.6!important;color:#e6e3da!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys{font-size:18px!important;row-gap:10px!important;column-gap:16px!important;margin:8px 0!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys span{font-size:18px!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys kbd{font-size:15px!important;padding:4px 10px!important;min-height:30px!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .btn.go{height:64px!important;font-size:28px!important}
+
+/* 暂停：副标题用 16 号 */
+html[data-ui=pc] #ui .panel.dlg > span.pix{font:600 16px/1.4 var(--body)!important;letter-spacing:0!important}
+</style><style id=pcG>/* ===== 电脑端第七轮：卡片规范 =====
+   每张卡片（赛前说明、座驾卡、驾驶说明、暂停，以及车库的信息卡）开头同一个结构：
+     第一行：大标题（40，左）＋ 橙色标记（橙色字 16，不加底色，右；没有就不放）
+     第二行：副标题（22，白；窄卡 18）
+     开头只有这两行。别的信息（路况、提示）放进下面的内容里，当作一块，或者放在某一块小标题的右边。
+     一条分隔线，下面才是内容；内容里每一块的小标题 17 黄色，正文 18～22，最小 14。
+   卡片宽度三档：小 600（驾驶说明、暂停）、中 880（赛前说明）、大 1120（座驾卡）。
+   不在卡片里放别的徽章、像素小字、彩色小字。 */
+.pch{display:none}
+html[data-ui=pc] body #ui .pch{display:block!important;grid-column:1 / -1!important;grid-row:1!important;order:-9!important;padding:0 0 20px!important;margin:0 0 4px!important;border-bottom:1px solid rgba(255,255,255,.1)!important}
+html[data-ui=pc] body #ui .pch-row{display:flex!important;align-items:center!important;gap:16px!important}
+html[data-ui=pc] body #ui .pch-t{flex:1 1 auto!important;min-width:0!important;margin:0!important;font:900 40px/1.15 var(--disp)!important;color:#f3f0e6!important;letter-spacing:0!important}
+html[data-ui=pc] body #ui .pch-tag{flex:none!important;background:none!important;color:#ff7a3d!important;font:600 16px/1 var(--body)!important;padding:0!important;border-radius:0!important;white-space:nowrap!important}
+html[data-ui=pc] body #ui .pch.pch > p.pch-sub.pch-sub{margin:10px 0 0!important;font:600 22px/1.45 var(--body)!important;color:#f3f0e6!important}
+html[data-ui=pc] body #ui .pch.pch > p.pch-sub2.pch-sub2{margin:6px 0 0!important;font:400 16px/1.5 var(--body)!important;color:#9ba1ae!important}
+html[data-ui=pc] body #ui .pch-tag:empty,html[data-ui=pc] body #ui .pch > p.pch-sub:empty,html[data-ui=pc] body #ui .pch > p.pch-sub2:empty{display:none!important}
+
+/* 卡片宽度三档 + 同样的内边距 */
+html[data-ui=pc] #ui .panel.dlg{width:600px!important;max-width:calc(100vw - 160px)!important;padding:36px 40px 40px!important;box-sizing:border-box!important}
+
+/* 原来各自的标题、标记、像素小字都收进统一的开头，原位置不再显示 */
+html[data-ui=pc] #ui .u-briefscr .pctitle,html[data-ui=pc] #ui .u-briefscr .u-head,
+html[data-ui=pc] #ui .ccscreen .pctitle,html[data-ui=pc] #ui .ccscreen .cbadge,html[data-ui=pc] #ui .ccscreen .cname,html[data-ui=pc] #ui .ccscreen .cmodel,
+html[data-ui=pc] #ui .panel.dlg > h2,html[data-ui=pc] #ui .panel.dlg > span.pix,html[data-ui=pc] #ui .panel.dlg:has(> .keys) > p{display:none!important}
+
+/* 赛前说明：开头占第一行，下面左右两栏 */
+html[data-ui=pc] #ui .u-briefscr .u-card > .pch{grid-row:1!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals{grid-row:2 / span 2!important}
+html[data-ui=pc] #ui .u-briefscr .u-medals{grid-row:2!important}
+html[data-ui=pc] #ui .u-briefscr .u-best{grid-row:3!important}
+
+/* 座驾卡：开头占第一行；「这辆车」这一块只剩发动机和参数 */
+html[data-ui=pc] #ui .ccscreen .ccard > .pch{grid-row:1!important}
+html[data-ui=pc] #ui .ccscreen .ceng{margin-top:0!important;font-size:16px!important;color:#c9ccd4!important}
+
+/* 驾驶说明：按键单独一块，有小标题 */
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys{display:grid!important;grid-template-columns:auto 1fr!important;align-items:center!important;margin:20px 0 4px!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys > .pc-kh{grid-column:1 / -1;display:flex;align-items:baseline;gap:12px;margin-bottom:4px}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys > .pc-kh span{font:700 17px/1.4 var(--body)!important;color:#ffd23f!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys > .pc-kh small{margin-left:auto;font:400 15px/1.4 var(--body);color:#9ba1ae}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys kbd{justify-self:start}
+
+/* 暂停：开头下面直接是按钮 */
+html[data-ui=pc] #ui .panel.dlg:has([data-a=resume]) > .pch{margin-bottom:12px}
+
+/* 车库信息卡：同一个开头——车名（大标题）＋ 品牌和驱动（橙色标记），下面一行说明 */
+html[data-ui=pc] #ui .u-garage .u-info .u-hd{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;column-gap:12px!important;row-gap:6px!important;padding:0 0 16px!important;margin:0 0 16px!important;border-bottom:1px solid rgba(255,255,255,.1)!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-nrow{display:contents!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-name{grid-column:1!important;grid-row:1!important;font:900 40px/1.15 var(--disp)!important;margin:0!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-cap{grid-column:2!important;grid-row:1!important;background:none!important;color:#ff7a3d!important;font:600 16px/1 var(--body)!important;letter-spacing:0!important;padding:0!important;border-radius:0!important;white-space:nowrap!important;margin:0!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-chips{grid-column:1 / -1!important;grid-row:2!important;display:flex!important;flex-wrap:wrap!important;gap:0!important;margin:0!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-chips > *{background:none!important;border:0!important;padding:0!important;font:400 16px/1.5 var(--body)!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-chips > * + *::before{content:' · ';white-space:pre}
+
+/* 赛前说明：「赛段情况」作为内容里的一块（左栏第一块） */
+.pc-road,.pc-kh{display:none}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road{display:block!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road,html[data-ui=pc] #ui .u-briefscr .u-goals > .u-goal:first-child{padding-top:24px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road > b{font:600 20px/1.45 var(--body)!important;color:#f3f0e6!important}
+/* 车库信息卡：副标题白色 18（窄卡） */
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-chips > *{font:600 18px/1.45 var(--body)!important;color:#f3f0e6!important}
+
+/* ---- 主次只靠字的明暗和大小，不加底色条 ----
+   主标题：纯白 40 粗；副标题：灰 18；小标题：黄 17；正文：暖白 85% 18～22；关键数字：亮白/亮黄。 */
+html[data-ui=pc] body #ui .pch .pch-t{color:#fff!important}
+html[data-ui=pc] body #ui .pch.pch > p.pch-sub.pch-sub{font:500 18px/1.5 var(--body)!important;color:#9ba1ae!important;margin-top:8px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b,html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road > b{color:#d9d6cc!important;font-weight:500!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b .num{color:#ffd23f!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > span:not(.medal){color:#b9bcc4!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > b.num{color:#fff!important}
+html[data-ui=pc] #ui .panel.dlg:has(> .keys) > .keys span{color:#d9d6cc!important}
+html[data-ui=pc] #ui .ccscreen .ceng{color:#b9bcc4!important}
+html[data-ui=pc] #ui .ccscreen .crr span{color:#d9d6cc!important}
+html[data-ui=pc] #ui .u-garage .u-info{border:0!important;border-radius:8px!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-name{color:#fff!important}
+html[data-ui=pc] #ui .u-garage .u-info .u-hd .u-chips > *{font:500 16px/1.5 var(--body)!important;color:#9ba1ae!important}
+
+/* ---- 卡片质感和手机一致：86% 不透明，能透出一点地图；赛前说明的「解锁条件」「本段目标」用手机那种带颜色的框 ---- */
+html[data-ui=pc] #ui .panel.dlg,html[data-ui=pc] #ui .u-briefscr .u-card,html[data-ui=pc] #ui .ccscreen .ccard,html[data-ui=pc] #ui .u-garage .u-info{background:rgba(18,20,28,.86)!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals{gap:12px!important;padding-top:20px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road{padding:0 0 4px!important;border:0!important;background:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .u-goal:not(.pc-road){padding:14px 18px!important;border-radius:8px!important;border:1px solid rgba(255,106,42,.5)!important;background:rgba(255,106,42,.1)!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .u-goal.t{border-color:rgba(127,211,255,.3)!important;background:rgba(127,211,255,.06)!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .u-goal:not(.pc-road) > span{color:#ff7a3d!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .u-goal.t > span{color:#7fd3ff!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b{color:#f3f0e6!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow{background:rgba(0,0,0,.22)!important;border-radius:6px!important}
+
+/* ---- 赛前说明：回到手机那种单栏，所有块同一条左边、同一宽度，只是放大 ---- */
+html[data-ui=pc] #ui .u-briefscr .u-card{width:600px!important;display:flex!important;flex-direction:column!important;gap:12px!important;padding:32px 36px 36px!important}
+html[data-ui=pc] body #ui .u-briefscr .u-card > .pch.pch{margin:0 0 8px!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap{right:36px!important;top:46px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals{display:flex!important;flex-direction:column!important;gap:12px!important;padding:0!important;margin:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .u-goal,html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road{padding:12px 16px!important;margin:0!important;border-radius:8px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road{border:1px solid rgba(255,255,255,.12)!important;background:rgba(255,255,255,.04)!important}
+html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road > span{color:#9ba1ae!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > span,html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road > span{font-size:15px!important;margin:0 0 4px!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b,html[data-ui=pc] #ui .u-briefscr .u-goals > .pc-road > b{font-size:20px!important;line-height:1.45!important}
+html[data-ui=pc] #ui .u-briefscr .u-goal > b .num{font-size:22px!important}
+html[data-ui=pc] #ui .u-briefscr .u-gnote{font-size:14px!important;margin-top:2px!important}
+html[data-ui=pc] #ui .u-briefscr .u-medals{display:flex!important;flex-direction:column!important;gap:6px!important;padding:8px 0 0!important;margin:0!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2{display:flex!important;align-items:baseline!important;margin:0 0 4px!important;font-size:15px!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2 small{display:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-cap2 em{display:inline!important;margin-left:auto!important;font-size:14px!important;color:#9ba1ae!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow{display:flex!important;align-items:center!important;gap:10px!important;padding:0 16px!important;height:44px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > span:not(.medal){font-size:17px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > b.num{margin-left:auto!important;font-size:24px!important}
+html[data-ui=pc] #ui .u-briefscr .u-mrow > em{order:3!important;font-size:13px!important}
+html[data-ui=pc] #ui .u-briefscr .u-best{display:none!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts{margin-top:16px!important}
+html[data-ui=pc] #ui .u-briefscr .u-acts .u-btn.go{height:60px!important;font-size:26px!important}
+
+/* ---- 开屏：顶部、底部对齐 ----
+   基本边距不动：顶部让「分享游戏」去对齐标题字的上沿；底部让左下署名去对齐右下按钮那一排的下沿 */
+/* 标题位置保持原样；「分享游戏」按钮往下对齐标题字的上沿（标题区上边距 28+3vh，字形上沿再往下 39） */
+html[data-ui=pc] #s-title .tshare{top:calc(67px + 3vh)!important}
+html[data-ui=pc] #s-title .tstat .byl{bottom:88px!important;line-height:1!important}
+
+/* ---- 测试修正（v1.1.3） ---- */
+/* 车库顶栏和别的页对齐（不再低 1.5 像素）；右箭头永远在信息卡上面 */
+html[data-ui=pc] #ui .u-garage .u-top{align-items:flex-start!important}
+html[data-ui=pc] #ui .u-garage .u-arr{z-index:6!important}
+html[data-ui=pc] #ui .u-garage .u-info{max-width:348px!important}
+/* 顶栏右边补出来的金币：去掉原来占位的空元素 */
+html[data-ui=pc] #ui .screen > .bar > span:empty{display:none!important}
+/* 矮窗口（按缩放后的高度 < 960，例如 1280×720、1920×1080）：赛前说明、座驾卡收紧，保证整张卡和 × 都在屏幕里 */
+html[data-ui=pc][data-short] #ui .u-briefscr .u-card{padding:22px 28px 24px!important;gap:8px!important}
+  html[data-ui=pc][data-short] body #ui .u-briefscr .u-card > .pch.pch{padding-bottom:12px!important;margin-bottom:4px!important}
+  html[data-ui=pc][data-short] body #ui .u-briefscr .pch .pch-t{font-size:32px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-cap{top:34px!important;right:28px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-goals{gap:8px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-goals > .u-goal,html[data-ui=pc][data-short] #ui .u-briefscr .u-goals > .pc-road{padding:8px 14px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-goal > b,html[data-ui=pc][data-short] #ui .u-briefscr .u-goals > .pc-road > b{font-size:18px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-mrow{height:36px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-mrow > b.num{font-size:21px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-acts{margin-top:8px!important}
+  html[data-ui=pc][data-short] #ui .u-briefscr .u-acts .u-btn.go{height:50px!important;font-size:22px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .ccard{padding:22px 28px 24px!important;row-gap:10px!important}
+  html[data-ui=pc][data-short] body #ui .ccscreen .ccard > .pch.pch{padding-bottom:12px!important}
+  html[data-ui=pc][data-short] body #ui .ccscreen .pch .pch-t{font-size:32px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .ccard > .cstage{height:320px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .ccard > .cinfo{gap:16px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .cspecs{margin-top:-8px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .cspecs .csp{padding:6px 12px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .cspecs .csp b{font-size:22px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .crec{gap:8px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .crn > div{padding:8px 12px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .crn b{font-size:30px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .crl{margin-top:8px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .crr{padding:6px 12px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .crr b{font-size:20px!important}
+  html[data-ui=pc][data-short] #ui .ccscreen .ccard .cacts .btn{height:50px!important;font-size:22px!important}
+
+
+/* ---- 第八、九轮（照你调的数据放进去；数值 = 你在调节器里最后看到的样子） ---- */
+/* P01 开屏：分享按钮往上回一点、略小略淡；标语往下挪、放大一点 */
+html[data-ui=pc] #s-title .tshare{translate:12px -44px!important;scale:.891!important;opacity:.64!important}
+html[data-ui=pc] #s-title .logo .dust{translate:112px 4px!important;scale:.9!important}
+html[data-ui=pc] #s-title .tshare:hover{opacity:1!important}
+html[data-ui=pc] #s-title .logo > p{translate:36px 68px!important;scale:1.21!important}
+/* 所有页面的返回键：小一点（34）、淡一点，鼠标移上去恢复 */
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back,html[data-ui=pc] #ui .u-garage .u-top > .u-back{width:34px!important;height:34px!important;margin:5px 0!important;opacity:.6!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back svg,html[data-ui=pc] #ui .u-garage .u-top > .u-back svg{width:16px!important;height:16px!important}
+html[data-ui=pc] #ui .screen:not(.u-screen) > .bar > .back:hover,html[data-ui=pc] #ui .u-garage .u-top > .u-back:hover{opacity:1!important}
+/* P04 赛前说明：整张卡缩到 0.78，往上提 */
+html[data-ui=pc] #ui .u-briefscr .u-card{translate:-38px -66px!important;scale:.741!important}
+/* P05 车库：整组往上提、车和阿鱼小一点，箭头小一点 */
+html[data-ui=pc] #ui .u-garage #turn{translate:-33px -122px!important;scale:.74!important}
+html[data-ui=pc] #ui .u-garage .u-stage{translate:-6px 67px!important}
+html[data-ui=pc] #ui .u-garage .u-owner{translate:-92px -182px!important;scale:.55!important}
+html[data-ui=pc] #ui .u-garage .u-ownlbl{translate:-93px -167px!important}
+html[data-ui=pc] #ui .u-garage .u-idx{translate:-144px -140px!important}
+html[data-ui=pc] #ui .u-garage .u-arr.l{translate:-5px -177px!important;scale:.64!important;opacity:.9!important}
+html[data-ui=pc] #ui .u-garage .u-arr.r{translate:-141px -177px!important;scale:.64!important;opacity:.9!important}
+html[data-ui=pc] #ui .u-garage .u-info{translate:-101px -70px!important}
+/* P06 座驾卡：整张卡缩小 */
+html[data-ui=pc] #ui .ccscreen .ccard{scale:.85!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage{translate:0 2px!important;scale:.9!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage .cown2{translate:-41px 85px!important}
+html[data-ui=pc] #ui .ccscreen .ccard .cstage .cownlbl{translate:-43px 109px!important}
+/* P09 设置：内容离顶栏再远一点 */
+html[data-ui=pc] #ui .scroll > .set{margin-top:122px!important}
+
+/* ---- 第十轮：比赛顶部（你调的位置）；车库左右切换按钮同一高度、同一大小 ---- */
+html[data-ui=pc] #hud #h-pause{translate:-15px 29px!important}
+html[data-ui=pc] #hud #f-mid{translate:-16px 29px!important}
+html[data-ui=pc] #hud #h-map,html[data-ui=pc] #hud canvas#h-map{translate:-14px 19px!important;scale:1.342!important}
+html[data-ui=pc] #hud #h-snd{translate:55px 8px!important;scale:1.1!important}
+html[data-ui=pc] #hud #f-gauge{translate:4px 27px!important}
+html[data-ui=pc] #hud #h-share{translate:0 17px!important}
+</style><script id=minfont>(function(){
+  /* 电脑端最小字号 12：任何带文字的元素小于 12 时提到 12（基准画布单位，界面最少 1 倍，所以屏幕上也不小于 12） */
+  function fix(){
+    var pc=document.documentElement.dataset.ui==='pc';
+    document.querySelectorAll('#ui [data-mf]').forEach(function(e){if(!pc){e.style.removeProperty('font-size');e.removeAttribute('data-mf');}});
+    if(!pc)return;
+    document.querySelectorAll('#ui *').forEach(function(e){
+      if(e.hasAttribute('data-mf'))return;var has=false;
+      for(var i=0;i<e.childNodes.length;i++){var n=e.childNodes[i];if(n.nodeType===3&&n.textContent.trim()){has=true;break}}
+      if(!has)return;var fs=parseFloat(getComputedStyle(e).fontSize);
+      if(fs&&fs<12){e.setAttribute('data-mf',fs);e.style.setProperty('font-size','12px','important');}
+    });
+  }
+  var t=0;new MutationObserver(function(){clearTimeout(t);t=setTimeout(fix,40)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-ui']});
+  setTimeout(fix,500);
+})();
+</script><script id=pccard>(function(){
+  /* 电脑端：弹框外置关闭 ×、卡片统一的开头（大标题 + 橙色标记 + 说明） */
+  function pc(){return document.documentElement.dataset.ui==='pc'}
+  function add(card,fn){if(!card||card.querySelector(':scope > .pcx'))return;var b=document.createElement('button');b.className='pcx';b.setAttribute('aria-label','关闭');b.textContent='✕';b.onclick=function(e){e.stopPropagation();fn()};card.appendChild(b)}
+  function badge(card,t){if(card&&!card.querySelector(':scope > .pctitle')){var d=document.createElement('div');d.className='pctitle';d.textContent=t;card.insertBefore(d,card.firstChild)}}
+  /* 卡片规范：每张卡片开头都是同一个结构——大标题（左）+ 橙色标记（右，可没有），下面一行说明，再一行补充（可没有） */
+  function txt(el){return el?el.textContent.replace(/\s+/g,' ').trim():''}
+  function head(card,t,tag,sub,sub2){if(!card)return;var h=card.querySelector(':scope > .pch');var key=[t,tag,sub,sub2].join('|');if(h&&h.dataset.k===key)return;if(!h){h=document.createElement('div');h.className='pch';card.insertBefore(h,card.firstChild)}h.dataset.k=key;
+    h.innerHTML='<div class="pch-row"><div class="pch-t"></div><span class="pch-tag"></span></div><p class="pch-sub"></p><p class="pch-sub2"></p>';
+    h.querySelector('.pch-t').textContent=t;h.querySelector('.pch-tag').textContent=tag||'';h.querySelector('.pch-sub').textContent=sub||'';h.querySelector('.pch-sub2').textContent=sub2||''}
+  function short(){var u=document.getElementById('ui'),m=u&&/scale\(([\d.]+)/.exec(u.style.transform),k=m?parseFloat(m[1]):1;document.documentElement.toggleAttribute('data-short',innerHeight/k<960)}
+  addEventListener('resize',function(){setTimeout(short,50)});
+  function fix(){if(!pc())return;short();
+    /* 统一顶栏：每页右上都有金币 */
+    [].slice.call(document.querySelectorAll('#ui .screen:not(.u-screen):not(.ccscreen) > .bar')).forEach(function(bar){if(bar.querySelector('.credits'))return;var c=document.createElement('div');c.className='credits num pc-cr';var n=0;try{n=Save.d.credits||0}catch(e){}c.innerHTML=Number(n).toLocaleString('en-US')+'<small>金币</small>';bar.appendChild(c)});
+    var bc=document.querySelector('.u-briefscr .u-card');if(bc){
+      head(bc,'赛前说明',txt(bc.querySelector('.u-cap')),txt(bc.querySelector('.u-title')),'');
+      var gl=bc.querySelector('.u-goals'),road=[].slice.call(bc.querySelectorAll('.u-chips span')).map(txt).join(' · ');
+      if(gl&&road){var rs=gl.querySelector(':scope > .pc-road');if(!rs){rs=document.createElement('div');rs.className='u-goal pc-road';rs.innerHTML='<span>赛段情况</span><b></b>';gl.insertBefore(rs,gl.firstChild)}if(txt(rs.querySelector('b'))!==road)rs.querySelector('b').textContent=road}
+      add(bc,function(){var r=[].slice.call(bc.querySelectorAll('.u-acts .u-btn')).filter(function(x){return !x.classList.contains('go')})[0];r&&r.click()})}
+    var hd=document.querySelector('#ui .panel.dlg');if(hd){
+      var ps=[].slice.call(hd.querySelectorAll(':scope > p')).sort(function(a,b){return txt(b).length-txt(a).length});
+      var ks=hd.querySelector(':scope > .keys');
+      if(ks){head(hd,txt(hd.querySelector(':scope > h2')),'',txt(ps[0]),'');var hint=ps.slice(1).map(txt).join(' ');var kh=ks.querySelector(':scope > .pc-kh');if(!kh){kh=document.createElement('div');kh.className='pc-kh';kh.innerHTML='<span>按键</span><small></small>';ks.insertBefore(kh,ks.firstChild)}if(txt(kh.querySelector('small'))!==hint)kh.querySelector('small').textContent=hint}
+      else{var pt=txt(hd.querySelector(':scope > span.pix')),st0=(typeof G!=='undefined')&&G.W&&G.W.stage;head(hd,txt(hd.querySelector(':scope > h2')),pt.split(' · ')[0],st0?(st0.country&&st0.country.name?st0.country.name+' · ':'')+st0.name:'','');}
+      add(hd,function(){var r=hd.querySelector('[data-a=resume]');if(r){r.click();return;}try{UI.show('title')}catch(e){}})}
+    var cc=document.querySelector('.ccscreen .ccard');if(cc){
+      var br=txt(cc.querySelector('.cbrand')),md=txt(cc.querySelector('.cmodel'));
+      head(cc,'我的座驾',txt(cc.querySelector('.cbadge')),(br?br+' · ':'')+md,'');
+      add(cc,function(){var x=document.querySelector('.ccscreen > .ccx');x&&x.click()})}
+  }
+  var t=0;new MutationObserver(function(){clearTimeout(t);t=setTimeout(fix,30)}).observe(document.documentElement,{childList:true,subtree:true});
+  addEventListener('keydown',function(e){if(e.key!=='Escape'||!pc())return;var x=[].slice.call(document.querySelectorAll('#ui .pcx')).filter(function(b){return b.offsetParent})[0];if(x){x.click();e.stopPropagation()}},true);
+})();
+</script><script>
 (function(){
 if(window.name!=='luori-ed2')return;
 var MOVES={},TEXTS={},edit=false,cur=null,curs=[],drag=null;
