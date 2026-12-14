@@ -6896,7 +6896,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.4<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.5<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -10041,6 +10041,10 @@ html[data-ui=pc] #ui .set .keylist kbd{min-width:30px!important;padding:3px 8px!
 /* 最小可点击按钮（文字链接）：橙色字 + 下划线。例：驾驶说明里的「修改按键」 */
 #ui .hkeys,#ui .lnk{color:#ff7a3d!important;text-decoration:underline!important;text-underline-offset:3px;cursor:pointer;background:none!important;border:0!important;padding:0!important;font:inherit;min-height:0!important;height:auto!important}
 #ui .hkeys:hover,#ui .lnk:hover{color:#ffa070!important}
+
+/* v1.2.5 电脑开屏：开始比赛 + 四个小按钮缩到 0.9 并右移 */
+html[data-ui=pc] #s-title > div.tmenu:nth-of-type(2) > button.btn.go:not(#_a){translate:30px -3px;scale:.9}
+html[data-ui=pc] #s-title > div.tmenu:nth-of-type(2) > div.row:nth-of-type(1):not(#_a){translate:28px -18px;scale:.9}
 </style><style id=phI>/* ---- v1.2.3 手机竖屏（pp）：调节器 v1.2.2 你拖的位置 ---- */
 html[data-ui=pp] body #s-title > button.tshare.h44:not(#_a):not(#_b){translate:0 -15px!important}
 html[data-ui=pp] body #s-title > div.logo:nth-of-type(1) > div.dust:not(#_a):not(#_b){translate:34px 0!important;scale:.9!important}
