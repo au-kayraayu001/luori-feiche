@@ -6896,7 +6896,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.5<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.6<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -7018,7 +7018,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     if (m === 'wheel') L.push(['#t-wheel', '左手按住方向盘，左右拖就是转向。拖多少，转多少～']);
     else if (m === 'half') L.push(['#t-zl,#t-zr', '按住屏幕左半边往左转，右半边往右转。']);
     else L.push([null, '把手机当方向盘，左右歪一歪就是转向。']);
-    L.push(auto ? [null, '油门我帮你踩着，你只管看路～'] : ['#t-gas', '右下角是油门，按住就走。']);
+    L.push(auto ? ['#t-gas', '写着「自动」的是油门，我帮你踩着，你只管看路～长按它可以关掉自动。'] : ['#t-gas', '右下角是油门，按住就走。长按可以打开自动油门。']);
     L.push(['#t-brake', '弯太急就按「减速」。车停下再按住，就变成倒车。']);
     L.push(['#t-hb', '转大弯前点一下「漂移」，车尾就甩过去了。']);
     L.push(['#h-notes', '比赛时屏幕上方会出现卡片，是我帮你看的弯：数字越小越急，1 最急。看到「发夹」一定早点减速！', 0, '<div class="gcards">' + pn('4', '右') + pn('2', '左', 1) + pn('发夹', '左', 1) + '</div>']);
@@ -7212,7 +7212,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     cam.fixed = s.cam === 'fixed'; cam.tight = s.cam === 'tight'; V.quality = s.gfx ? 1 : 0;
     $('h-unit').textContent = s.mph ? 'mph' : 'km/h';
     const auto = s.auto == null ? touchMode : !!s.auto;
-    $('touch').classList.toggle('auto', auto);
+    $('touch').classList.toggle('auto', false); $('touch').classList.toggle('autoon', auto); { const gs = $('t-gas').querySelector('span'); if (gs) gs.textContent = auto ? '自动' : '油门'; $('t-gas').setAttribute('aria-label', auto ? '自动油门（长按切换）' : '油门（长按切换自动）'); }
     { const m = s.ctrl || 'wheel'; $('touch').dataset.mode = m === 'tilt' && G.tiltFail ? 'wheel' : m; }
     $('touch').hidden = !touchMode;
     $('h-reset').hidden = !touchMode;
@@ -7451,6 +7451,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       el.addEventListener('pointermove', (e) => { if (steerIds[e.pointerId]) { steerIds[e.pointerId] = steerAt(e.clientX); refreshSteer(); } });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, (e) => { delete steerIds[e.pointerId]; refreshSteer(); });
     }
+    { const ge = $('t-gas'); let gT = 0, gLong = false, gDown = 0; ge.addEventListener('pointerdown', () => { gLong = false; gDown = performance.now(); clearTimeout(gT); gT = setTimeout(() => { gLong = true; const s = set(), cur = s.auto == null ? touchMode : !!s.auto; s.auto = cur ? 0 : 1; Save.store(); applySettings(); U.haptic(30); toast('自动油门：' + (s.auto ? '开' : '关')); }, 600); }); for (const ev of ['pointerup', 'pointercancel']) ge.addEventListener(ev, (e) => { clearTimeout(gT); if (ev === 'pointerup' && !gLong && performance.now() - gDown < 600) { const s = set(); if (s.auto == null ? touchMode : !!s.auto) toast('长按切换自动油门'); } }); }
     for (const [id, k] of [['t-brake', 'brake'], ['t-gas', 'gas'], ['t-hb', 'hb']]) {
       const el = $(id);
       el.addEventListener('pointerdown', (e) => { e.preventDefault(); Audio2.init(); try { el.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } tb[k] = 1; el.classList.add('on'); });
@@ -10284,7 +10285,54 @@ function tick(){var sh=document.querySelector('#s-title .tshare');if(!sh)return;
  g.classList.toggle('off',!!(sn&&sn.classList.contains('off')));}
 window.luoriTgrp=tick;setInterval(tick,300);addEventListener('resize',tick);tick();
 })();
-</script><script>
+</script><style id=sndaskc>#sndask{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(8,9,14,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);font-family:var(--body)}
+#sndask .card{width:300px;box-sizing:border-box;background:rgba(27,30,40,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:20px}
+#sndask .t{font:900 22px/1.2 var(--disp);color:#fff}
+#sndask .s{margin-top:6px;font:500 13px/1.45 var(--body);color:#9ba1ae;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.1)}
+#sndask .bt{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+#sndask button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;font:800 17px/1 var(--disp);color:#fff;-webkit-tap-highlight-color:transparent}
+#sndask .b1{height:48px;background:#ff5a1f}
+#sndask .b2{height:38px;font-size:15px;background:rgba(27,30,40,.86);border:1px solid rgba(255,255,255,.14)}
+#sndask svg{width:1em;height:1em;flex:none}
+html[data-ui=lp] #sndask .card{width:360px;padding:16px 24px}
+html[data-ui=lp] #sndask .t{font-size:18px}
+html[data-ui=lp] #sndask .s{font-size:12px;margin-top:4px;padding-bottom:8px}
+html[data-ui=lp] #sndask .bt{flex-direction:row-reverse;margin-top:10px}
+html[data-ui=lp] #sndask .bt>*{flex:1;height:38px}
+html[data-ui=pc] #sndask .card{width:520px;padding:32px 36px 36px;border:0;border-radius:8px;background:rgba(18,20,28,.9)}
+html[data-ui=pc] #sndask .t{font-size:34px}
+html[data-ui=pc] #sndask .s{font-size:16px;margin-top:8px;padding-bottom:14px}
+html[data-ui=pc] #sndask .bt{flex-direction:row-reverse;gap:12px;margin-top:18px}
+html[data-ui=pc] #sndask .bt>*{flex:1;height:52px;font-size:20px;border:0}
+html[data-ui=pc] #sndask .b2{background:rgba(255,255,255,.1)}
+</style><script>/* v1.2.6 第一次打开：先问要不要开声音（只问一次，记在本机） */
+(function(){
+  var K='luori_sndask';
+  try{if(localStorage.getItem(K))return}catch(e){}
+  var spk='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  var mute='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  var d=null;
+  function pick(wantMute){
+    try{localStorage.setItem(K,'1')}catch(e){}
+    try{
+      if(!!G.muted!==wantMute){var b=document.querySelector('#s-title .tsnd');if(b)b.click();else{G.muted=wantMute;try{localStorage.setItem('luori_muted',wantMute?'1':'0')}catch(e){}}}
+      else{Audio2.init()}
+    }catch(e){}
+    if(d){d.remove();d=null}
+  }
+  function open(){
+    if(d)return;var t=document.getElementById('s-title');if(!t)return;
+    d=document.createElement('div');d.id='sndask';
+    d.innerHTML='<div class="card"><div class="t">要开声音玩吗？</div><div class="s">有音乐和引擎声，首页右上角随时能改</div><div class="bt"><button class="b1" type="button">'+spk+'开声音</button><button class="b2" type="button">'+mute+'静音玩</button></div></div>';
+    d.querySelector('.b1').addEventListener('click',function(e){e.stopPropagation();pick(false)});
+    d.querySelector('.b2').addEventListener('click',function(e){e.stopPropagation();pick(true)});
+    document.body.appendChild(d);
+  }
+  var mo=new MutationObserver(function(){try{if(localStorage.getItem(K)){mo.disconnect();return}}catch(e){}if(document.getElementById('s-title'))open()});
+  mo.observe(document.documentElement,{childList:true,subtree:true});
+  if(document.getElementById('s-title'))open();
+})();
+</script><style id=gasautoc>#touch.autoon #t-gas{background:rgba(255,90,31,.42)!important;border-color:#ffb27a!important;box-shadow:0 0 0 2px rgba(255,178,122,.55),0 0 14px rgba(255,90,31,.45)!important}#touch.autoon #t-gas span{color:#fff;font-weight:800}</style><script>
 (function(){
 if(window.name!=='luori-ed2')return;
 var MOVES={},TEXTS={},edit=false,cur=null,curs=[],drag=null;
