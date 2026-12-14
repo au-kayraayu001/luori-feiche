@@ -5908,7 +5908,7 @@ const Audio2 = (() => {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { ac = new AC(); } catch (e) { return; }
-    master = ac.createGain(); master.gain.value = vol;
+    master = ac.createGain(); master.gain.value = (typeof G !== 'undefined' && G.muted) ? 0 : vol;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
     master.connect(comp); comp.connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
@@ -6594,7 +6594,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     guideTopic(GUIDE_TOPICS[(i + 1) % GUIDE_TOPICS.length].k);
   }
   // ----- share poster: the current frame, the title, 阿鱼, the stage and a QR code that opens the game -----
-  const SHARE_URL = 'https://au-kayraayu001.github.io/luori-feiche/';
+  const SHARE_URL = 'https://lrfc.ayu.thinkinggyro.com/';
   let posterFrom = 'pause';
   async function makePoster() {
     const W = 1280, H = 720, cv = makeCanvas(W, H), c = cv.getContext('2d');
@@ -6830,7 +6830,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     title() {
       const ns = nextStage(), mc = medalCount(), drove = Object.keys(Save.d.best).length;
       return '<section class="screen clear" id="s-title"><div class="logo"><h1>落日飞车</h1><div class="dust"><i></i><i></i><i></i><i></i><span class="plate withface" data-a="guide" role="button" aria-label="找阿鱼"><span class="pface"><span class="pimg"><img src="' + AYU_CUT.happy + '" alt=""></span><em>找我</em></span>by@阿鱼ayu_</span></div>' +
-        '<p><span class="ln">' + CARS.length + ' 台赛车、' + COUNTRIES.length + ' 个赛地、' + STAGES.length + ' 个赛段</span><span class="ln">每一脚油门，都向落日出发</span></p></div><button class="tshare" data-a="tposter" aria-label="分享游戏"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span class="tsharet">分享游戏</span></button>' +
+        '<p><span class="ln">' + CARS.length + ' 台赛车、' + COUNTRIES.length + ' 个赛地、' + STAGES.length + ' 个赛段</span><span class="ln">每一脚油门，都向落日出发</span></p></div><button class="tsnd' + (G.muted ? ' off' : '') + '" data-a="tsnd" aria-label="声音"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none"/><path class="x" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2"/></svg></button><button class="tshare" data-a="tposter" aria-label="分享游戏"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span class="tsharet">分享游戏</span></button>' +
         '<div class="tmenu"><button class="btn go" data-a="drive" data-v="' + ns.id + '">' + (drove ? '继续比赛' : '开始比赛') + '<small class="pcsub">第 ' + (ns.si + 1) + ' 段 · ' + ns.country.name + ' · ' + ns.name + '</small></button>' +
         '<div class="row"><button class="btn sm" data-a="rallies">赛事</button><button class="btn sm" data-a="garage">车库</button><button class="btn sm" data-a="settings">设置</button><button class="btn sm" data-a="guide">玩法</button></div>' +
         '<div class="tstat"><span><b>' + drove + '</b>/' + STAGES.length + ' 个赛段</span><span><b>' + mc.n + '</b> 枚奖牌</span><span><b>' + fmtCr(Save.d.credits) + '</b> 金币</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">这个浏览器禁止了存档</span>') + '<span class="byl">by 独立开发者<br class="lpbr">@阿鱼ayu_</span><span class="lpcredit">by 独立制作人@阿鱼ayu_</span></div></div>' + (Save.ok && !Save.full ? '' : '<div class="savewarn">' + (Save.readonly ? '存储空间不够：旧存档已原样保留，新进度先不保存。清理浏览器空间后，下一次结算会自动补存' : Save.full ? '浏览器存储空间快满了，进度可能存不上。清理浏览器空间后会自动恢复保存' : '这个浏览器不让保存进度（比如无痕模式），关掉页面后成绩会丢失') + '</div>') + '</section>';
@@ -6879,7 +6879,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       const auto = s.auto == null ? (touchMode ? 1 : 0) : s.auto;
       return '<section class="screen">' + bar('设置', settingsFrom === 'pause' ? 'pause' : settingsFrom === 'helpback' ? 'helpback' : 'title', '<span></span>') + '<div class="scroll"><div class="set">' +
         '<div class="panel opt"><div><b>车手名字</b><span>显示在排行榜上，最多 8 个字</span></div><input class="nameinp" maxlength="8" placeholder="你" value="' + youName().replace(/^你$/, '') + '" aria-label="车手名字"></div>' +
-        '<div class="panel opt rposrow"><div><b>阿鱼的话位置</b><span>比赛中按住气泡可以拖到别处</span></div><button class="btn sm" data-a="rpreset">恢复默认</button></div>' +
+        (touchMode ? '<div class="panel opt ctlposrow"><div><b>按键位置</b><span>把方向、油门这些按键拖到顺手的位置，也能改大小</span></div><button class="btn sm" data-a="ctledit">调整</button></div>' : '') + '<div class="panel opt rposrow"><div><b>阿鱼的话位置</b><span>比赛中按住气泡可以拖到别处</span></div><button class="btn sm" data-a="rpreset">恢复默认</button></div>' +
         '<div class="panel opt"><div><b>音量</b></div><input id="vol" type="range" min="0" max="1" step="0.05" value="' + s.vol + '" aria-label="音量"></div>' +
         '<div class="panel opt"><div><b>菜单音乐</b></div>' + seg('music', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>领航员语音</b><span>' + '播报发夹弯、直角弯、坡顶、涉水和过桥（英文）' + '</span></div>' + seg('voice', [[1, '开'], [0, '关']]) + '</div>' +
@@ -6896,7 +6896,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.3<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.4<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -6952,7 +6952,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     },
     pause() {
       const st = G.W.stage;
-      return '<section class="screen"><div class="panel dlg"><button class="phx" data-a="resume" aria-label="关闭">×</button><span class="pix" style="color:var(--hot)">第 ' + (st.si + 1) + ' 段 · ' + st.name + '</span><h2>已暂停</h2><button class="rshare pshare" data-a="poster"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>分享</button><button class="btn go" data-a="resume">继续</button><div class="prow"><button class="btn" data-a="carcard" data-v="pause">我的座驾</button><button class="btn" data-a="poster">分享游戏</button></div>' + (G.practice ? '<button class="btn tutleave" data-a="tutleave">结束练习，开始正式比赛</button>' : '') + '<button class="btn" data-a="carreset">车卡住了？复位</button><button class="btn" data-a="guide" data-v="pause">不懂玩法？问阿鱼</button><button class="btn" data-a="restart">重跑本段</button><button class="btn" data-a="settings" data-v="pause">设置</button>' + (touchMode ? '<button class="btn" data-a="pctrl">更换操作模式</button>' : '') + '<button class="btn" data-a="quit">退出赛段</button></div></section>';
+      return '<section class="screen"><div class="panel dlg"><button class="phx" data-a="resume" aria-label="关闭">×</button><span class="pix" style="color:var(--hot)">第 ' + (st.si + 1) + ' 段 · ' + st.name + '</span><h2>已暂停</h2><button class="rshare pshare" data-a="poster"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>分享</button><button class="btn go" data-a="resume">继续</button><div class="prow"><button class="btn" data-a="carcard" data-v="pause">我的座驾</button><button class="btn" data-a="poster">分享游戏</button></div>' + (G.practice ? '<button class="btn tutleave" data-a="tutleave">结束练习，开始正式比赛</button>' : '') + '<button class="btn" data-a="carreset">车卡住了？复位</button><button class="btn" data-a="guide" data-v="pause">不懂玩法？问阿鱼</button><button class="btn" data-a="restart">重跑本段</button><button class="btn" data-a="settings" data-v="pause">设置</button>' + (touchMode ? '<button class="btn" data-a="pctrl">更换操作模式</button><button class="btn" data-a="ctledit">调整按键位置</button>' : '') + '<button class="btn" data-a="quit">退出赛段</button></div></section>';
     },
     pctrl() {
       const cur = set().ctrl || 'wheel';
@@ -7079,7 +7079,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     const box = document.querySelector('#ui .set'); if (!box) return;
     const G4 = { drive: '驾驶', sound: '声音', view: '画面', other: '其他' }; box.querySelectorAll(':scope > .note.gver').forEach(e => e.dataset.g = 'ver');
     const grpOf = (e) => { const k = (e.querySelector('[data-k]') || {}).dataset; const kk = k ? k.k : ''; const a = (e.querySelector('[data-a]') || {}).dataset; const aa = a ? a.a : '';
-      if (e.classList.contains('ctrlrow') || e.classList.contains('keyrow') || kk === 'keyhint' || e.classList.contains('diffrow') || e.classList.contains('tutrow') || e.classList.contains('radiorow') || e.classList.contains('rposrow') || ['auto', 'notes', 'cam'].includes(kk)) return 'drive';
+      if (e.classList.contains('ctrlrow') || e.classList.contains('keyrow') || kk === 'keyhint' || e.classList.contains('diffrow') || e.classList.contains('tutrow') || e.classList.contains('radiorow') || e.classList.contains('rposrow') || e.classList.contains('ctlposrow') || ['auto', 'notes', 'cam'].includes(kk)) return 'drive';
       if (e.querySelector('#vol') || ['music', 'voice'].includes(kk)) return 'sound';
       if (['mph', 'vib', 'gfx'].includes(kk) || aa === 'full') return 'view';
       return 'other'; };
@@ -7171,6 +7171,8 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       case 'ccgar': Audio2.click(); ccConfirm = 0; show('garage', 'title'); break;
       case 'ccres': ccConfirm = 0; ccBrowse = 0; act('resume'); break;
       case 'rpreset': Audio2.click(); try { window.luoriRadioReset && window.luoriRadioReset(); } catch (x) {} toast('阿鱼的话已回到默认位置'); break;
+      case 'tsnd': G.muted = !G.muted; Audio2.init(); Audio2.setVol(G.muted ? 0 : set().vol); try { localStorage.setItem('luori_muted', G.muted ? '1' : '0'); } catch (x) {} try { window.luoriTsnd && window.luoriTsnd(); } catch (x) {} break;
+      case 'ctledit': Audio2.click(); try { window.luoriCtlEdit && window.luoriCtlEdit(); } catch (x) {} break;
       case 'ccno': Audio2.click(); ccConfirm = 0; ccBrowse = 1; show('carcard', cardFrom); break;
       case 'ccgo': Audio2.click(); ccConfirm = 0; Save.d.car = CARS[garageIdx].id; Save.store(); if (G.practice) G._tutStart = 1; startStage(G.W.stage.id); break;
       case 'cardback': Audio2.click(); ccConfirm = 0; if (cardFrom === 'guide') { show('guide', guideFrom); break; } show(cardFrom === 'pause' ? 'pause' : cardFrom); break;
@@ -7375,7 +7377,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
   U.finish = (run) => { if (G.attract) return; if (G.practice) { finishConfetti(); Audio2.cheer(1.2); results = null; $('h-notes').innerHTML = ''; noteKey = ''; setTimeout(tutFinish, 1400); return; } if (!Save.d.seen.keys && !touchMode) { Save.d.seen.keys = 1; Save.store(); } finishConfetti(); Audio2.cheer(1.2); results = bankRun(run); $('h-notes').innerHTML = ''; noteKey = '';  Audio2.call([results.medal === 3 ? 'done_gold' : results.newBest && results.prev != null ? 'done_best' : results.medal === 2 ? 'done_silver' : results.medal === 1 ? 'done_bronze' : 'done_ok']); };
   function toast(t, big) { const e = $('toast'); e.classList.toggle('big', !!big); e.textContent = t; e.classList.add('on'); toastT = 1.8; }
   U.toast = toast;
-  U.haptic = (ms) => { if (set().vib && touchMode && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* no haptics */ } } };
+  U.haptic = (ms) => { if (set().vib && touchMode && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(ms); } catch (e) { /* no haptics */ } } };
   U.loading = (p, t) => { $('l-bar').style.width = Math.round(p * 100) + '%'; $('l-text').textContent = t; };
   U.resize = () => { };
 
@@ -7434,7 +7436,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     $('h-pause').addEventListener('click', () => { Audio2.init(); pause(); });
     $('h-pause').addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { Audio2.init(); pause(); } });
     $('h-car').addEventListener('click', () => { Audio2.init(); if (G.state === 'race') { pause(); show('carcard', 'pause'); } });
-    $('h-snd').addEventListener('click', () => { G.muted = !G.muted; Audio2.setVol(G.muted ? 0 : set().vol); $('h-snd').classList.toggle('off', G.muted); });
+    $('h-snd').addEventListener('click', () => { G.muted = !G.muted; Audio2.setVol(G.muted ? 0 : set().vol); $('h-snd').classList.toggle('off', G.muted); try { localStorage.setItem('luori_muted', G.muted ? '1' : '0'); } catch (x) {} });
     $('h-reset').addEventListener('click', () => { if (G.state === 'race') manualReset(); });
     const setTouch = () => { if (!touchMode) { touchMode = true; applySettings(); } };
     window.addEventListener('touchstart', setTouch, { passive: true });
@@ -7485,7 +7487,7 @@ try { addEventListener('storage', (e) => { if (e.key !== SAVE_KEY || !e.newValue
 
 // ==== 90_main.js ====
 // ---------- game loop ----------
-const G = { state: 'boot', W: null, run: null, ghost: null, ghostRec: null, time: 0, attract: false, acc: 0, last: 0, chunkBudget: 2, loadToken: 0, input: { steer: 0, thr: 0, brk: 0, hb: false }, fps: 60 };
+const G = { muted: (function () { try { return localStorage.getItem('luori_muted') === '1'; } catch (x) { return false; } })(), state: 'boot', W: null, run: null, ghost: null, ghostRec: null, time: 0, attract: false, acc: 0, last: 0, chunkBudget: 2, loadToken: 0, input: { steer: 0, thr: 0, brk: 0, hb: false }, fps: 60 };
 const hasUI = typeof UI !== 'undefined';
 
 const FX = {
@@ -10060,7 +10062,9 @@ html[data-ui=lp] body #s-title > button.tshare.h44:not(#_a):not(#_b){translate:0
 html[data-ui=lp] body #s-title > div.tmenu:nth-of-type(2) > div.tstat:nth-of-type(2) > span.lpcredit:nth-of-type(5):not(#_a):not(#_b){opacity:.7!important;position:fixed!important;left:80px!important;bottom:54px!important;right:auto!important;top:auto!important;translate:none!important}
 html[data-ui=lp] body #f-mid#f-mid:not(#_a):not(#_b){left:auto!important;right:96px!important;top:17px!important;translate:none!important}
 html[data-ui=lp] body #h-pause#h-pause:not(#_a):not(#_b){left:auto!important;right:217px!important;top:15px!important;translate:none!important}
-html[data-ui=lp] body #h-snd#h-snd:not(#_a):not(#_b){left:auto!important;right:24px!important;top:69px!important;translate:none!important}
+html[data-ui=lp] body #h-snd#h-snd:not(#_a):not(#_b){left:auto!important;right:max(calc(var(--gr) - 24px),calc(var(--sar,0px) + 18px))!important;top:61px!important;translate:none!important}
+/* 横屏右边一列：分享 → 声音 → 横竖屏切换，上下排开不重叠 */
+html[data-ui=lp] body #h-ori#h-ori:not(#_a):not(#_b){left:auto!important;right:calc(max(calc(var(--gr) - 24px),calc(var(--sar,0px) + 18px)) + 3px)!important;top:97px!important;translate:none!important}
 /* 暂停卡（手机）：右上角 ×，等于继续比赛 */
 html:not([data-ui=pc]) #ui .panel.dlg{position:relative}
 html:not([data-ui=pc]) #ui .panel.dlg > .phx{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#f3f0e6;font:400 22px/36px var(--body);padding:0;cursor:pointer;z-index:2}
@@ -10122,6 +10126,31 @@ html[data-ui=pp] body #ui > section.screen.u-screen > div.u-body > div.u-stage:n
 /* 阿鱼的话可以拖 */
 #h-radio.on{pointer-events:auto!important;touch-action:none!important;cursor:grab}
 #h-radio.on.rdrag{cursor:grabbing;transition:none!important;outline:1px dashed rgba(255,255,255,.35);outline-offset:2px}
+/* v1.2.4 首页声音键 */
+#s-title > .tsnd{position:absolute;z-index:5;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.4);color:#fff;cursor:pointer}
+#s-title > .tsnd svg{width:60%;height:60%}
+#s-title > .tsnd .x{display:none}#s-title > .tsnd.off .x{display:inline}#s-title > .tsnd.off .w{display:none}
+/* v1.2.4 草稿：调整按键位置 */
+#ctled{position:fixed;inset:0;z-index:9990;touch-action:none;background:rgba(0,0,0,.18)}
+#ctled .ce-top{position:absolute;left:50%;top:calc(var(--st,0px) + 10px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:94vw}
+#ctled .ce-tip{margin:0;padding:6px 12px;border-radius:8px;background:rgba(18,20,28,.86);color:#f3f0e6;font:500 13px/1.4 var(--body)}
+#ctled .ce-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border-radius:10px;background:rgba(18,20,28,.92)}
+#ctled .ce-bar button{height:32px;padding:0 12px;border:0;border-radius:6px;background:rgba(255,255,255,.1);color:#f3f0e6;font:600 13px/1 var(--body);cursor:pointer}
+#ctled .ce-bar .ce-ok{background:#ff5a1f;color:#fff}
+#ctled .ce-size{display:flex;align-items:center;gap:4px;margin-right:6px}#ctled .ce-size b{color:#9ba1ae;font:500 12px/1 var(--body);margin-right:2px}
+#ctled .ce-size.dis{opacity:.35;pointer-events:none}#ctled .ce-size button.on{background:#ff7a3d;color:#fff}
+html.ctl-editing .ce-on{outline:2px dashed rgba(255,210,122,.95)!important;outline-offset:3px;opacity:1!important}
+html.ctl-editing .ce-sel{outline:2px solid #ff7a3d!important}
+html.ctl-editing .ce-hit{outline-color:#ff4d4d!important}
+
+/* v1.2.4 竖屏 第 7 组：新手引导卡片上移 20 */
+html[data-ui=pp] #ui > section.screen.tutscr > div.panel.dlg:not(#_a):not(#_b){translate:0 -20px}
+/* v1.2.4 竖屏 第 8 组：标题字 */
+html[data-ui=pp] body #s-title > div.logo:nth-of-type(1) > h1:not(#_a):not(#_b){translate:1px -9px}
+/* v1.2.4 横屏：赛段列表整体下移 16、右移 2 */
+html[data-ui=lp] #ui > section.screen > div.scroll:has(.plate.rhead):not(#_a){translate:0 16px}
+/* v1.2.4 QA T05：横屏暂停卡的 × 不被裁切 */
+html[data-ui=lp] #ui .panel.dlg:has(> .phx):not(#_a){overflow:visible!important}
 </style><script>/* v1.2.3 阿鱼的话：比赛中按住气泡可以拖动，只在安全距离内；竖屏/横屏/电脑各记一个位置（只存在本机） */
 (function(){
   var KEY='luori_rpos_';
@@ -10149,6 +10178,107 @@ html[data-ui=pp] body #ui > section.screen.u-screen > div.u-body > div.u-stage:n
   new MutationObserver(function(){apply()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-ui']});
   function hook(){var e=box();if(!e){setTimeout(hook,300);return}apply();new MutationObserver(function(){if(e.classList.contains('on')&&!drag)clamp(e)}).observe(e,{attributes:true,attributeFilter:['class']})}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
+})();
+</script><script>/* v1.2.4 首页声音键：放在分享键左边，和比赛里的喇叭同一个开关，状态记在本机 */
+(function(){
+  function place(){var st=document.getElementById('s-title');if(!st)return;var sh=st.querySelector(':scope > .tshare'),b=st.querySelector(':scope > .tsnd');if(!sh||!b)return;
+    var R=st.getBoundingClientRect(),k=(R.width/(st.offsetWidth||R.width))||1,r=sh.getBoundingClientRect();if(!r.width)return;
+    var sz=Math.round(Math.max(28,Math.min(40,r.height/k)));b.style.width=sz+'px';b.style.height=sz+'px';
+    var gap=document.documentElement.dataset.ui==='pc'?14:10;
+    b.style.left=Math.round((r.left-R.left)/k-sz-gap)+'px';b.style.top=Math.round((r.top-R.top)/k+(r.height/k-sz)/2)+'px'}
+  function sync(){var m=false;try{m=!!G.muted}catch(e){}document.querySelectorAll('.tsnd,#h-snd').forEach(function(x){x.classList.toggle('off',m)})}
+  window.luoriTsnd=function(){place();sync()};
+  new MutationObserver(function(){clearTimeout(window.__tsT);window.__tsT=setTimeout(function(){place();sync()},40)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-ui']});
+  addEventListener('resize',function(){setTimeout(place,80)});
+})();
+</script><script>/* v1.2.4 草稿：玩家自己调整操作按键的位置和大小（竖屏/横屏、每种操作方式各记一份，只存在本机） */
+(function(){
+  var IDS=['t-wheel','t-left','t-right','t-gas','t-brake','t-hb'],M=6;
+  function $(i){return document.getElementById(i)}
+  function key(){var t=$('touch');return 'luori_ctl_'+(document.documentElement.dataset.ui||'x')+'_'+((t&&t.dataset.mode)||'wheel')+'_'+(t&&t.classList.contains('auto')?'a':'m')}
+  function load(){try{return JSON.parse(localStorage.getItem(key())||'{}')||{}}catch(e){return {}}}
+  function store(v){try{localStorage.setItem(key(),JSON.stringify(v))}catch(e){}}
+  function vis(e){return e&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().width>0}
+  function els(){return IDS.map($).filter(vis)}
+  function cur(e){var t=getComputedStyle(e).translate;if(!t||t==='none')return [0,0];var m=t.split(' ');return [parseFloat(m[0])||0,parseFloat(m[1])||0]}
+  function bscale(e){var had=e.style.getPropertyValue('scale');e.style.removeProperty('scale');var s=getComputedStyle(e).scale;var b=(!s||s==='none')?1:(parseFloat(s)||1);if(had)e.style.setProperty('scale',had,'important');return b}
+  function zoom(){var h=$('hud');if(!h||!h.offsetWidth)return 1;return (h.getBoundingClientRect().width/h.offsetWidth)||1}
+  function safe(){var p=$('ctlsafe');if(!p){p=document.createElement('div');p.id='ctlsafe';p.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:var(--st,0px);padding-bottom:var(--sb,0px);padding-left:max(var(--sal,0px),env(safe-area-inset-left,0px));padding-right:max(var(--sar,0px),env(safe-area-inset-right,0px))';document.body.appendChild(p)}var cs=getComputedStyle(p);return {t:parseFloat(cs.paddingTop)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0,r:parseFloat(cs.paddingRight)||0}}
+  function fac(e,c){var a=e.getBoundingClientRect().left;setT(e,c[0]+100,c[1]);var b=e.getBoundingClientRect().left;setT(e,c[0],c[1]);var f=(b-a)/100;return f>0.05?f:zoom()}
+  function setT(e,x,y){e.style.setProperty('translate',Math.round(x)+'px '+Math.round(y)+'px','important')}
+  function setS(e,s){var b=bscale(e);if(s===1){e.style.removeProperty('scale');return}e.style.setProperty('scale',String(+(b*s).toFixed(3)),'important')}
+  function apply(){var v=load();IDS.forEach(function(i){var e=$(i);if(!e)return;e.style.removeProperty('translate');e.style.removeProperty('scale');var o=v[i];if(o){setT(e,o.x,o.y);if(o.s&&o.s!==1)setS(e,o.s);if(vis(e)){clampE(e,fac(e,cur(e)));if(hit2(e)){e.style.removeProperty('translate');e.style.removeProperty('scale')}}}else if(vis(e))clampE(e,fac(e,cur(e)))})}
+  function out(e){var r=e.getBoundingClientRect(),s=safe();return r.left<s.l+M||r.right>innerWidth-s.r-M||r.top<s.t+M||r.bottom>innerHeight-s.b-M}
+  var FN=['h-pause','h-snd','h-ori','h-share','h-reset'],FC={};function fk(){return (document.documentElement.dataset.ui||'x')+innerWidth+'x'+innerHeight}
+  function box(r){var w=Math.max(r.width,44),h=Math.max(r.height,44),cx=r.left+r.width/2,cy=r.top+r.height/2;return {left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2}}
+  function snapFn(){if($('ctled'))return;var k=fk(),m=FC[k]||(FC[k]={});FN.forEach(function(i){var e=$(i);if(vis(e))m[i]=box(e.getBoundingClientRect())})}
+  function fnr(){var m=FC[fk()]||{},o={};FN.forEach(function(i){var e=$(i);if(vis(e))o[i]=box(e.getBoundingClientRect());else if(m[i])o[i]=m[i];else if(e){e.style.setProperty('display','grid','important');if(vis(e))o[i]=box(e.getBoundingClientRect());e.style.removeProperty('display')}});return Object.keys(o).map(function(i){return o[i]})}
+  function clampE(e,z){var r=e.getBoundingClientRect(),s=safe(),L=s.l+M+1,Rr=innerWidth-s.r-M-1,T=s.t+M+1,B=innerHeight-s.b-M-1;var dx=r.left<L?L-r.left:(r.right>Rr?Rr-r.right:0),dy=r.top<T?T-r.top:(r.bottom>B?B-r.bottom:0);if(dx||dy){var c=cur(e);setT(e,c[0]+dx/(z||1),c[1]+dy/(z||1))}}
+  function hit2(e){var r=e.getBoundingClientRect();if(fnr().some(function(q){return r.left<q.right+4&&r.right>q.left-4&&r.top<q.bottom+4&&r.bottom>q.top-4}))return true;return els().some(function(o){if(o===e)return false;var q=o.getBoundingClientRect();return r.left<q.right+4&&r.right>q.left-4&&r.top<q.bottom+4&&r.bottom>q.top-4})}
+  function bad(e){return out(e)||hit2(e)}
+  function open(){if($('ctled'))return;var hud=$('hud'),t=$('touch'),ui=$('ui');if(!t||!hud)return;
+    var keep={hud:hud.hidden,t:t.hidden,ui:ui?ui.style.visibility:''};hud.hidden=false;t.hidden=false;if(ui)ui.style.visibility='hidden';
+    document.documentElement.classList.add('ctl-editing');apply();
+    var draft=load(),sel=null,drag=null;
+    var ov=document.createElement('div');ov.id='ctled';
+    ov.innerHTML='<div class="ce-top"><p class="ce-tip">按住按键拖到顺手的位置，点一下可以改大小</p><div class="ce-bar"><span class="ce-size"><b>大小</b><button data-s="0.8">小</button><button data-s="1">中</button><button data-s="1.25">大</button></span><button class="ce-reset">恢复默认</button><button class="ce-cancel">取消</button><button class="ce-ok">完成</button></div></div>';
+    document.body.appendChild(ov);
+    function mark(){els().forEach(function(e){e.classList.add('ce-on');e.classList.toggle('ce-sel',e===sel)});var sz=ov.querySelector('.ce-size');sz.classList.toggle('dis',!sel);
+      [].forEach.call(sz.querySelectorAll('button'),function(b){b.classList.toggle('on',!!sel&&+b.dataset.s===((draft[sel.id]&&draft[sel.id].s)||1))})}
+    function rec(e){var c=cur(e);var o=draft[e.id]||{s:1};o.x=Math.round(c[0]);o.y=Math.round(c[1]);draft[e.id]=o}
+    function close(){ov.remove();IDS.forEach(function(i){var e=$(i);e&&e.classList.remove('ce-on','ce-sel')});document.documentElement.classList.remove('ctl-editing');hud.hidden=keep.hud;t.hidden=keep.t;if(ui)ui.style.visibility=keep.ui}
+    ov.addEventListener('pointerdown',function(ev){if(ev.target.closest('.ce-top'))return;var hit=els().filter(function(e){var r=e.getBoundingClientRect();return ev.clientX>=r.left-6&&ev.clientX<=r.right+6&&ev.clientY>=r.top-6&&ev.clientY<=r.bottom+6})[0];
+      if(!hit){sel=null;mark();return}sel=hit;mark();var c=cur(hit);drag={e:hit,x:ev.clientX,y:ev.clientY,bx:c[0],by:c[1],lx:c[0],ly:c[1],z:fac(hit,c),id:ev.pointerId};try{ov.setPointerCapture(ev.pointerId)}catch(x){}ev.preventDefault()});
+    ov.addEventListener('pointermove',function(ev){if(!drag||ev.pointerId!==drag.id)return;var nx=drag.bx+(ev.clientX-drag.x)/drag.z,ny=drag.by+(ev.clientY-drag.y)/drag.z;setT(drag.e,nx,ny);clampE(drag.e,drag.z);var cc=cur(drag.e);drag.lx=cc[0];drag.ly=cc[1];drag.e.classList.toggle('ce-hit',hit2(drag.e));ev.preventDefault()});
+    function up(ev){if(!drag||ev.pointerId!==drag.id)return;var e=drag.e;e.classList.remove('ce-hit');if(hit2(e)){setT(e,drag.bx,drag.by);try{UI.toast('会和别的按键叠在一起，换个地方')}catch(x){}}rec(e);drag=null}
+    ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+    ov.querySelector('.ce-size').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b||!sel)return;var o=draft[sel.id];var old=o?o.s||1:1;var s=+b.dataset.s;if(!o){rec(sel);o=draft[sel.id]}var pc=cur(sel);setS(sel,s);clampE(sel,fac(sel,cur(sel)));if(hit2(sel)){setS(sel,old);setT(sel,pc[0],pc[1]);try{UI.toast('这里放不下这么大，先挪开一点')}catch(x){}return}o.s=s;rec(sel);mark()});
+    ov.querySelector('.ce-reset').addEventListener('click',function(){draft={};IDS.forEach(function(i){var e=$(i);if(e){e.style.removeProperty('translate');e.style.removeProperty('scale');if(vis(e))clampE(e,fac(e,cur(e)))}});sel=null;mark()});
+    ov.querySelector('.ce-cancel').addEventListener('click',function(){close();apply()});
+    ov.querySelector('.ce-ok').addEventListener('click',function(){if(Object.keys(draft).length)store(draft);else{try{localStorage.removeItem(key())}catch(x){}}close();apply();try{UI.toast('按键位置已保存')}catch(x){}});
+    mark()}
+  window.luoriCtlEdit=open;setInterval(snapFn,500);window.luoriCtlApply=apply;
+  addEventListener('resize',function(){setTimeout(function(){if(!$('ctled'))apply()},80)});
+  function hook(){var t=$('touch');if(!t){setTimeout(hook,300);return}apply();new MutationObserver(function(){if(!$('ctled'))apply()}).observe(t,{attributes:true,attributeFilter:['data-mode','class']});
+    new MutationObserver(function(){if(!$('ctled'))apply()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-ui']});var hd=$('hud');if(hd)new MutationObserver(function(){if(!$('ctled')&&!hd.hidden)setTimeout(apply,60)}).observe(hd,{attributes:true,attributeFilter:['hidden']})}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
+})();
+</script><style id=tgrpc>#tgrp{position:absolute;z-index:5;left:auto;display:flex;align-items:center;height:26px;box-sizing:border-box;border-radius:99px;background:rgba(13,15,21,.2);border:1px solid rgba(255,122,61,.9);color:#ff9a6a;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font:600 10px/1 var(--body)}
+#tgrp .tg-i{all:unset;position:relative;cursor:pointer;display:flex;align-items:center;gap:5px;height:100%;padding:0 8px;-webkit-tap-highlight-color:transparent}
+#tgrp .tg-i::after{content:"";position:absolute;top:-9px;bottom:-9px}#tgrp .tg-s::after{left:-10px;right:-1px}#tgrp .tg-h::after{left:0;right:-10px}
+#tgrp svg{width:13px;height:13px;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+#tgrp .tg-lb{display:none}
+#tgrp .tg-s .x{display:none}#tgrp.off .tg-s .x{display:inline}#tgrp.off .tg-s .w{display:none}
+#tgrp .tg-sep{pointer-events:none;width:1px;height:13px;background:rgba(255,122,61,.9);opacity:.6}
+html[data-ui=pc] #tgrp{height:32px;border-radius:8px;font-size:13px}
+html[data-ui=pc] #tgrp .tg-i{padding:0 11px;gap:5px}
+html[data-ui=pc] #tgrp .tg-i::after{top:-4px;bottom:-4px}
+html[data-ui=pc] #tgrp svg{width:14px;height:14px}
+html[data-ui=pc] #tgrp .tg-lb{display:inline;text-shadow:0 1px 2px rgba(0,0,0,.55)}
+html[data-ui=pc] #tgrp .tg-sep{height:16px}
+
+/* 竖屏 调节器第 7 组 */
+html[data-ui=pp] #tgrp{translate:-1px -28px;scale:.855}
+/* 横屏 */
+html[data-ui=lp] #tgrp{translate:-4px 16px}
+/* 电脑 第十七轮 */
+html[data-ui=pc] #tgrp{translate:-6px -36px;scale:1.1}
+</style><script id=tgrpj>/* 首页右上角：声音 + 分享 合成一个黑色胶囊（v1.2.4 草稿） */
+(function(){
+var spk='<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path class="x" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+var shr='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+var g=null;
+function mk(sh){g=document.createElement('div');g.id='tgrp';
+ g.innerHTML='<button class="tg-i tg-s" type="button" aria-label="声音">'+spk+'</button><i class="tg-sep"></i><button class="tg-i tg-h" type="button" aria-label="分享游戏">'+shr+'<span class="tg-lb">分享游戏</span></button>';
+ sh.parentElement.appendChild(g);
+ g.querySelector('.tg-s').addEventListener('click',function(e){e.stopPropagation();var sn=document.querySelector('#s-title .tsnd');if(sn)sn.click();setTimeout(tick,30)});
+ g.querySelector('.tg-h').addEventListener('click',function(e){e.stopPropagation();var s=document.querySelector('#s-title .tshare');if(s)s.click()});}
+function tick(){var sh=document.querySelector('#s-title .tshare');if(!sh)return;if(!g||!g.isConnected)mk(sh);
+ var sn=document.querySelector('#s-title .tsnd');sh.style.visibility='hidden';if(sn)sn.style.visibility='hidden';
+ var P=sh.parentElement;if(g.parentElement!==P)P.appendChild(g);
+ g.style.top=sh.offsetTop+'px';g.style.right=(P.clientWidth-sh.offsetLeft-sh.offsetWidth)+'px';
+ g.classList.toggle('off',!!(sn&&sn.classList.contains('off')));}
+window.luoriTgrp=tick;setInterval(tick,300);addEventListener('resize',tick);tick();
 })();
 </script><script>
 (function(){
