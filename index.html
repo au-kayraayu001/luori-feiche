@@ -6896,7 +6896,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.7<span class="gsrc">本作改编自 @bye 的 <a href="https://claude.ai/artifact/LBxDPoTQBmTgztAWUWUQBp" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.8<span class="gsrc">本作改编自 @bye 的 <a href="https://claude.ai/artifact/LBxDPoTQBmTgztAWUWUQBp" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -6954,11 +6954,12 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       const st = G.W.stage;
       return '<section class="screen"><div class="panel dlg"><button class="phx" data-a="resume" aria-label="关闭">×</button><span class="pix" style="color:var(--hot)">第 ' + (st.si + 1) + ' 段 · ' + st.name + '</span><h2>已暂停</h2><button class="rshare pshare" data-a="poster"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>分享</button>' + pauseBody2() + '</div></section>';
     },
-    pctrl() {
+    pctrl(o) {
+      if (o === 'diff') return pdiffPage();
       const cur = set().ctrl || 'wheel';
-      return '<section class="screen"><div class="panel dlg pctrldlg"><h2>更换操作模式</h2>' +
+      return '<section class="screen pcscr">' + bar('更换操作模式', 'pctrlback', '<span></span>') + '<div class="scroll"><div class="wrap pcpage">' +
         '<div class="pcgrid">' + ['wheel', 'half', 'tilt'].map(m => '<button class="ctrlcard' + (cur === m ? ' on' : '') + '" data-a="pctrlset" data-v="' + m + '">' + ctrlSvg(m) + '<b>' + CTRL_NAMES[m] + '</b><span>' + TUT_DESC[m] + '</span>' + (cur === m ? '<i class="ctag">当前</i>' : '') + '</button>').join('') + '</div>' +
-        '<button class="btn" data-a="pctrlback">返回</button></div></section>';
+        '</div></div></section>';
     },
     results(o) {
       const st = G.W.stage, c = st.country, mt = medalTimes(st);
@@ -7189,7 +7190,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       case 'pvpick': Audio2.click(); set().pbg = v; Save.store(); AFTER.poster(); break;
       case 'go': Save.d.seen.help = 1; Save.store(); show('brief', v); break;
       case 'start': Audio2.click(); startStage(v); break;
-      case 'resume': resume(); break; case 'pdiffn': { Audio2.click(); const o = ['easy', 'mid', 'pro'], n = o[(o.indexOf(set().diff || 'easy') + 1) % 3]; set().diff = n; Save.store(); show('pause'); toast('难度：' + ({ easy: '新手', mid: '进阶', pro: '高手' })[n] + '，马上生效'); break; } case 'pdiff': Audio2.click(); set().diff = v; Save.store(); show('pause'); toast('难度：' + ({ easy: '新手', mid: '进阶', pro: '高手' })[v] + '，马上生效'); break;
+      case 'resume': resume(); break; case 'pdiffn': Audio2.click(); show('pctrl', 'diff'); break; case 'pdiffset': { Audio2.click(); set().diff = v; Save.store(); show('pctrl', 'diff'); toast('更换成功：' + ({ easy: '新手', mid: '进阶', pro: '高手' })[v] + '，马上生效'); break; } case 'pdiff': Audio2.click(); set().diff = v; Save.store(); show('pause'); toast('难度：' + ({ easy: '新手', mid: '进阶', pro: '高手' })[v] + '，马上生效'); break;
       case 'pause': if (settingsFrom === 'pause') { show('pause'); } break;
       case 'restart': if (G.practice) G._tutStart = 1; startStage(G.W.stage.id); break;
       case 'quit': show('rally', G.W.stage.ci); break;
@@ -7302,12 +7303,12 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       const k = rows.findIndex(r => r.you), lo = clamp(k - 1, 0, rows.length - 3);
       { const say = (m) => { if (set().radio === 0) return; if (G.rmsg === m) return; G.rmsg = m; $('h-rmsg').textContent = m; const r = $('h-radio'); r.classList.add('on'); clearTimeout(G.rtimer); G.rtimer = setTimeout(() => r.classList.remove('on'), 3200); };
         G.rsaid = G.rsaid || {}; const pcx = clamp((car.fi - G.W.track.startI) / (G.W.track.finishI - G.W.track.startI), 0, 1);
-        if (!G.rsaid.c && (run.state === 'count' || run.t < 5)) { if (G.popT && performance.now() - G.popT > 2800) { G.rsaid.c = 1; say(G.target ? '这段追上第 ' + G.target.pos + ' 名的 ' + G.target.name + '！三段总成绩前 ' + UNLOCK_POS + ' 名就能过关，冲！' : '这段你是第一，刷新纪录吧！'); } }
+        if (!G.rsaid.c && run.state === 'run' && run.t < 6) { if (run.t > 1.1) { G.rsaid.c = 1; say(G.target ? '这段追上第 ' + G.target.pos + ' 名的 ' + G.target.name + '！三段总成绩前 ' + UNLOCK_POS + ' 名就能过关，冲！' : '这段你是第一，刷新纪录吧！'); } }
         else if (G.rank && k + 1 < G.rank && run.t > 2) say('漂亮！超过了 ' + rows[k + 1].name + '，你现在是第 ' + (k + 1) + ' 名！');
         else if (pcx > 0.85 && !G.rsaid.f) { G.rsaid.f = 1; say((set().auto == null ? touchMode : !!set().auto) ? '最后冲刺，少踩刹车，冲！' : '最后冲刺，油门踩到底！'); }
         else if (rows[k - 1] && run.t > 4 && me - rows[k - 1].t < 0.6 && G.rsaid.n !== rows[k - 1].name) { G.rsaid.n = rows[k - 1].name; say('前面是第 ' + k + ' 名 ' + rows[k - 1].name + ((set().auto == null ? touchMode : !!set().auto) ? '，弯里少刹车就追上！' : '，再快点就追上！')); } }
-      const pop = (lab, txt) => { const e = $('h-pop'); e.innerHTML = '<small>' + lab + '</small><b class="plate2">' + txt + '</b>'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
-      if (!G.popStart && run.state === 'count') { G.popStart = 1; G.popT = performance.now(); const st = G.W.stage; pop('第 ' + (st.si + 1) + ' 段', st.country.name + ' · ' + st.name); }
+      const pop = (lab, txt) => { const e = $('h-pop'); e.innerHTML = '<small>' + lab + '</small><b class="plate2">' + txt + '</b>'; e.classList.remove('on', 'st'); void e.offsetWidth; e.classList.add('on'); };
+      if (!G.popStart && run.state === 'count') { G.popStart = 1; G.popT = performance.now(); const st = G.W.stage; let gl = ''; try { if (!G.practice && !G.attract) gl = '<i class="pgoal">' + fmtTime(medalTimes(st)[0]) + ' 内拿铜牌</i>'; } catch (x) {} pop('第 ' + (st.si + 1) + ' 段', st.country.name + ' · ' + st.name + gl); if (gl) $('h-pop').classList.add('st'); }
       G.rank = k + 1;
       $('p-rk').textContent = (k + 1) + '/' + rows.length; $('e-rk').textContent = (k + 1) + '/' + rows.length; $('f-rkv').textContent = (k + 1) + '/' + rows.length; { const pc = clamp((car.fi - G.W.track.startI) / (G.W.track.finishI - G.W.track.startI), 0, 1); $('p-pc').textContent = Math.round(pc * 100) + '%'; $('p-ring').style.setProperty('--pc', pc.toFixed(3)); }
       { const c = { set innerHTML(v) {}, set className(v) {} }, o = rows[k - 1]; if (run.state === 'count') c.innerHTML = ''; else if (o) { c.className = 'ps bad'; c.innerHTML = '追&nbsp;' + o.name + ' <em>+' + (me - o.t).toFixed(1) + '</em>'; } else { const q = rows[k + 1]; c.className = 'ps good'; c.innerHTML = q ? '领先 ' + q.name + ' <em>' + (q.t - me).toFixed(1) + '</em>' : ''; } }
@@ -7363,24 +7364,42 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     const IC = { car: '<path d="M5 15l1.5-5h11L19 15"/><rect x="3" y="15" width="18" height="4" rx="1"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/>', diff: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/>', keys: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 15h8"/>', ctrl: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 4v6M5.5 15.5l5-2.5M18.5 15.5l-5-2.5"/>', reset: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/>', retry: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/><path d="M10 9l5 3-5 3z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>', chev: '<path d="M9 6l6 6-6 6"/>' };
     const sv = (k, c) => '<svg class="' + (c || 'pi') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC[k] + '</svg>';
     const IT = { car: ['carcard', '我的座驾', 'pause', 'car'], diff: ['pdiffn', '游戏难度', '', 'diff', DN[s.diff || 'easy']], keys: ['ctledit', '调整按键', '', 'keys'], ctrl: ['pctrl', '操作模式', '', 'ctrl', CTRL_NAMES[s.ctrl || 'wheel']], reset: ['carreset', '卡住复位', '', 'reset'], help: ['guide', '不懂玩法', 'pause', 'help'], retry: ['restart', '重跑本段', '', 'retry'], gear: ['settings', '设置', 'pause', 'gear'] };
+    const NAV = { car: 1, diff: 1, keys: 1, ctrl: 1, help: 1, gear: 1 };
     const at = (it) => ' data-a="' + it[0] + '"' + (it[2] ? ' data-v="' + it[2] + '"' : '');
     const val = (it) => it[4] ? '<em>' + it[4] + '</em>' : '';
     let body = '';
     if (ui === 'pp') {
-      const chip = (k, full) => { const it = IT[k]; return '<button class="pchip' + (full ? ' full' : '') + '"' + at(it) + '>' + sv(it[3]) + '<span>' + it[1] + '</span>' + val(it) + '</button>'; };
+      const chip = (k, full) => { const it = IT[k]; return '<button class="pchip' + (full ? ' full' : '') + '"' + at(it) + '>' + sv(it[3]) + '<span>' + it[1] + '</span>' + val(it) + (NAV[k] ? sv('chev', 'pch3') : '') + '</button>'; };
       const grp = (t, inner) => '<div class="pgg"><div class="pgt">' + t + '</div><div class="pgc">' + inner + '</div></div>';
       body = '<div class="pga">' + grp('车和设置', chip('car') + chip('gear')) + grp('怎么开', chip('diff') + (touchMode ? chip('keys') + chip('ctrl', 1) : '')) + grp('遇到问题', chip('reset') + chip('help') + chip('retry', 1)) + '</div>';
     } else {
-      const row = (k) => { const it = IT[k]; return '<button class="plrow"' + at(it) + '>' + sv(it[3]) + '<span class="lb">' + it[1] + '</span>' + val(it) + sv('chev', 'pch2') + '</button>'; };
+      const row = (k) => { const it = IT[k]; return '<button class="plrow"' + at(it) + '>' + sv(it[3]) + '<span class="lb">' + it[1] + '</span>' + val(it) + (NAV[k] ? sv('chev', 'pch2') : '') + '</button>'; };
       const L = touchMode ? ['car', 'diff', 'keys', 'ctrl'] : ['car', 'diff', 'reset'], R = touchMode ? ['reset', 'help', 'retry', 'gear'] : ['help', 'retry', 'gear'];
       body = '<div class="pgb"><div class="plist">' + L.map(row).join('') + '</div><div class="plist">' + R.map(row).join('') + '</div></div>';
     }
     return (G.practice ? '<button class="btn tutleave" data-a="tutleave">结束练习，开始正式比赛</button>' : '') + body + '<div class="pfoot"><button class="btn pquit" data-a="quit">退出比赛</button><button class="btn go" data-a="resume">继续比赛</button></div>';
   }
 
+  function diffSvg(m) {
+    const road = 'M48 1 C56 20 66 30 62 63';
+    let g = '<rect x="1" y="1" width="118" height="62" rx="9" fill="#c9824f" stroke="rgba(255,255,255,.6)" stroke-width="1.5"/><path d="' + road + '" stroke="#b4552e" stroke-width="13" fill="none"/>';
+    if (m === 'easy') g += '<path d="' + road + '" stroke="#59d07a" stroke-width="2.6" fill="none"/>';
+    if (m === 'mid') g += '<path d="' + road + '" stroke="#59d07a" stroke-width="2.6" fill="none" stroke-dasharray="0 16 24 100"/>';
+    g += '<rect x="58" y="44" width="6" height="9" rx="1.5" fill="#5b2a6e"/>';
+    const n = { easy: 1, mid: 2, pro: 3 }[m];
+    for (let i = 0; i < 3; i++) g += '<rect x="' + (88 + i * 9) + '" y="' + (46 - i * 6) + '" width="6" height="' + (10 + i * 6) + '" rx="1" fill="' + (i < n ? '#fff' : 'rgba(255,255,255,.3)') + '"/>';
+    return '<svg class="ctrlsvg" viewBox="0 0 120 64">' + g + '</svg>';
+  }
+  function pdiffPage() {
+    const cur = set().diff || 'easy';
+    const D = (typeof TUT_DIFF !== 'undefined') ? TUT_DIFF : { easy: ['新手', ''], mid: ['进阶', ''], pro: ['高手', ''] };
+    return '<section class="screen pcscr">' + bar('更换游戏难度', 'pctrlback', '<span></span>') + '<div class="scroll"><div class="wrap pcpage"><div class="pcgrid">' + ['easy', 'mid', 'pro'].map(m => '<button class="ctrlcard' + (cur === m ? ' on' : '') + '" data-a="pdiffset" data-v="' + m + '">' + diffSvg(m) + '<b>' + D[m][0] + '</b><span>' + D[m][1] + '</span>' + (cur === m ? '<i class="ctag">当前</i>' : '') + '</button>').join('') + '</div></div></div></section>';
+  }
+
+
   function pdiffRow() { return '<div class="pdiff"><span>难度</span><div class="seg">' + [['easy', '新手'], ['mid', '进阶'], ['pro', '高手']].map(o => '<button data-a="pdiff" data-v="' + o[0] + '" class="' + ((set().diff || 'easy') === o[0] ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div></div>'; }
   function goalBan(t) { let e = $('goalban'); if (!e) { e = document.createElement('div'); e.id = 'goalban'; document.body.appendChild(e); } e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(goalBan._t); goalBan._t = setTimeout(() => e.classList.remove('on'), 3600); }
-  U.count = (n) => { hudCar(); if (n > 0 && G.run && !G.run._goal && !G.attract && !G.practice && G.W) { G.run._goal = 1; try { goalBan('跑到终点就完成 · ' + fmtTime(medalTimes(G.W.stage)[0]) + ' 内拿铜牌'); } catch (x) {} } if (n === 0 && !G.attract && G.W) finishConfetti(G.W.track.startI); const e = $('h-count'); e.hidden = false; e.textContent = n === 0 ? 'GO' : n; e.className = n === 0 ? 'go pop' : 'pop'; void e.offsetWidth; countT = n === 0 ? 0.9 : 1.2; };
+  U.count = (n) => { hudCar(); if (n > 0) { const gb = $('goalban'); if (gb) { gb.classList.remove('on'); clearTimeout(goalBan._t); } } if (n === 0 && !G.attract && G.W) finishConfetti(G.W.track.startI); const e = $('h-count'); e.hidden = false; e.textContent = n === 0 ? 'GO' : n; e.className = n === 0 ? 'go pop' : 'pop'; void e.offsetWidth; countT = n === 0 ? 0.9 : 1.2; };
   U.split = (run, i) => {
     const best = Save.d.best[run.W.stage.id], e = $('h-delta'), t = run.splitT[i];
     if (best && best.splits && best.splits[i] != null) { const d = t - best.splits[i]; e.textContent = fmtDelta(d); e.className = d <= 0 ? 'good' : 'bad'; }
@@ -10009,7 +10028,7 @@ html[data-ui=pc] #hud #h-share{translate:0 17px!important}
   addEventListener('resize',function(){setTimeout(short,50)});
   function phfix(){var m=document.documentElement.getAttribute('data-ui');if(m!=='pp'&&m!=='lp')return;
     var bc=document.querySelector('.u-briefscr .u-card');if(bc&&bc.querySelector('.u-title')){var ch=[].slice.call(bc.querySelectorAll('.u-chips span')).map(txt).filter(Boolean).join(' · ');head(bc,txt(bc.querySelector('.u-title')),txt(bc.querySelector('.u-cap')),ch,'')}
-    var hd=document.querySelector('#ui .panel.dlg');if(hd&&hd.querySelector(':scope > h2')){
+    var hd=document.querySelector('#ui .panel.dlg:not(.pctrldlg)');if(hd&&hd.querySelector(':scope > h2')){
       if(hd.querySelector('[data-a=resume]')){var pt=txt(hd.querySelector(':scope > span.pix')),st0=(typeof G!=='undefined')&&G.W&&G.W.stage;head(hd,txt(hd.querySelector(':scope > h2')),pt.split(' · ')[0],st0?(st0.country&&st0.country.name?st0.country.name+' · ':'')+st0.name:'','')}
       else{var ps=[].slice.call(hd.querySelectorAll(':scope > p')).filter(function(p){return !p.querySelector('button')&&txt(p)}).sort(function(a,b){return txt(b).length-txt(a).length});[].slice.call(hd.querySelectorAll(':scope > p.ph-subsrc')).forEach(function(p){if(p!==ps[0])p.classList.remove('ph-subsrc')});if(ps[0])ps[0].classList.add('ph-subsrc');head(hd,txt(hd.querySelector(':scope > h2')),'',ps[0]?txt(ps[0]):'','')}}}
   function fix(){if(!pc()){phfix();return;}short();
@@ -10020,7 +10039,7 @@ html[data-ui=pc] #hud #h-share{translate:0 17px!important}
       var gl=bc.querySelector('.u-goals'),road=[].slice.call(bc.querySelectorAll('.u-chips span')).map(txt).join(' · ');
       if(gl&&road){var rs=gl.querySelector(':scope > .pc-road');if(!rs){rs=document.createElement('div');rs.className='u-goal pc-road';rs.innerHTML='<span>赛段情况</span><b></b>';gl.insertBefore(rs,gl.firstChild)}if(txt(rs.querySelector('b'))!==road)rs.querySelector('b').textContent=road}
       add(bc,function(){var r=[].slice.call(bc.querySelectorAll('.u-acts .u-btn')).filter(function(x){return !x.classList.contains('go')})[0];r&&r.click()})}
-    var hd=document.querySelector('#ui .panel.dlg');if(hd){
+    var hd=document.querySelector('#ui .panel.dlg:not(.pctrldlg)');if(hd){
       var ps=[].slice.call(hd.querySelectorAll(':scope > p')).sort(function(a,b){return txt(b).length-txt(a).length});
       var ks=hd.querySelector(':scope > .keys');
       if(ks){head(hd,txt(hd.querySelector(':scope > h2')),'',txt(ps[0]),'');var hint=ps.slice(1).map(txt).join(' ');var kh=ks.querySelector(':scope > .pc-kh');if(!kh){kh=document.createElement('div');kh.className='pc-kh';kh.innerHTML='<span>按键</span><small></small>';ks.insertBefore(kh,ks.firstChild)}var sm=kh.querySelector('small'),hk=hd.querySelector(':scope > p .hkeys');if(hk){sm.textContent='';sm.appendChild(hk)}else if(!sm.querySelector('.hkeys')&&txt(sm)!==hint)sm.textContent=hint}
@@ -10299,14 +10318,17 @@ function tick(){var sh=document.querySelector('#s-title .tshare');if(!sh)return;
 window.luoriTgrp=tick;setInterval(tick,300);addEventListener('resize',tick);tick();
 })();
 </script><style id=landfirstc>#landask{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;background:rgba(8,9,14,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);font-family:var(--body)}
-#landask .card{width:300px;box-sizing:border-box;background:rgba(27,30,40,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 20px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff}
-#landask svg{width:64px;height:64px;color:#f3f0e6;margin-bottom:6px}
+#landask .card{width:300px;box-sizing:border-box;background:rgba(27,30,40,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 20px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff}
 #landask .t{font:900 22px/1.2 var(--disp)}
 #landask .s{margin-top:6px;font:500 13px/1.45 var(--body);color:#9ba1ae}
+#landask .opts{margin-top:18px;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #landask button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#landask .b1{margin-top:16px;width:100%;height:48px;border-radius:8px;background:#ff5a1f;display:flex;align-items:center;justify-content:center;font:800 17px/1 var(--disp)}
-#landask .b2{margin-top:10px;padding:6px 12px;font:500 13px/1 var(--body);color:#9ba1ae;text-decoration:underline;text-underline-offset:3px}
-</style><script>/* v1.2.7 手机竖着打开：先推荐横屏（大按钮），竖屏是一行小字；记住选择 */
+#landask .opts button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px 14px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);color:#f3f0e6}
+#landask .opts button:active{background:rgba(255,90,31,.16);border-color:#ff5a1f}
+#landask .opts svg{width:44px;height:44px}
+#landask .opts b{font:800 17px/1.2 var(--disp);color:#fff}
+#landask .opts span{font:500 12px/1.4 var(--body);color:#9ba1ae}
+</style><script>/* v1.2.8 手机竖着打开：横屏玩 / 竖屏玩 两个一样大的按钮，不偏向哪边；记住选择 */
 (function(){
   var K='luori_orient';
   var Q=new URLSearchParams(location.search);
@@ -10327,7 +10349,7 @@ window.luoriTgrp=tick;setInterval(tick,300);addEventListener('resize',tick);tick
   function card(){
     if(document.getElementById('landask'))return;
     var d=document.createElement('div');d.id='landask';
-    d.innerHTML='<div class="card"><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="40" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="12" y="34" width="40" height="24" rx="4" fill="none" stroke="#ff5a1f" stroke-width="3"/><path d="M50 14a14 14 0 0 1 6 14" fill="none" stroke="#ff5a1f" stroke-width="3"/><path d="M52 26l4 3 2-5" fill="none" stroke="#ff5a1f" stroke-width="3"/></svg><div class="t">横过来玩更好开</div><div class="s">把手机横过来拿就行，不用开自动旋转</div><button class="b1" type="button">横屏开始</button><button class="b2" type="button">竖屏玩</button></div>';
+    d.innerHTML='<div class="card"><div class="t">横着玩，还是竖着玩？</div><div class="s">横屏不用开自动旋转，比赛时也能随时换</div><div class="opts"><button class="b1" type="button"><svg viewBox="0 0 48 48"><rect x="6" y="14" width="36" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="37" cy="25" r="1.8" fill="currentColor"/></svg><b>横屏玩</b><span>画面更大，更好开</span></button><button class="b2" type="button"><svg viewBox="0 0 48 48"><rect x="13" y="6" width="22" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="37" r="1.8" fill="currentColor"/></svg><b>竖屏玩</b><span>单手就能玩</span></button></div></div>';
     d.querySelector('.b1').addEventListener('click',function(e){e.stopPropagation();d.remove();goLand()});
     d.querySelector('.b2').addEventListener('click',function(e){e.stopPropagation();put('port');d.remove();window.__luoriHoldSnd=0;if(window.luoriSndAsk)window.luoriSndAsk()});
     document.body.appendChild(d);
@@ -10423,7 +10445,27 @@ html[data-ui=pc] #ui .panel.dlg .plrow{height:60px;font-size:20px;padding:0 18px
 html[data-ui=pc] #ui .panel.dlg .plrow em{font-size:18px}
 html[data-ui=pc] #ui .panel.dlg .plrow .pi{width:24px;height:24px}
 html[data-ui=pc] #ui .panel.dlg .pgb{gap:12px}
-</style><script>
+
+#ui .panel.dlg .pch3{width:12px;height:12px;flex:none;color:#7d8290;margin-left:-2px}
+html[data-ui=pc] #ui .pcgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+html[data-ui=pc] #ui .pcgrid .ctrlcard{flex-direction:column;align-items:flex-start;gap:8px;padding:14px!important;height:auto!important}
+html[data-ui=pc] #ui .pcgrid .ctrlcard svg{width:100%}
+html[data-ui=pc] #ui .pcgrid .ctrlcard b{font-size:20px!important}
+html[data-ui=pc] #ui .pcgrid .ctrlcard span{font-size:15px!important;line-height:1.5;padding-right:0!important;text-align:left;white-space:normal}
+html[data-ui=pc] #ui .pcgrid .ctag{font-size:14px;padding:4px 8px;top:8px;right:8px}
+
+#ui .pcscr .pcpage{max-width:720px;margin:0 auto;box-sizing:border-box}
+#ui .pcscr .pcgrid .ctrlcard{background:rgba(27,30,40,.9);border:1px solid rgba(255,255,255,.14);border-radius:12px}
+#ui .pcscr .pcgrid .ctrlcard.on{background:linear-gradient(rgba(255,106,42,.14),rgba(255,106,42,.14)),rgba(27,30,40,.9);border-color:var(--hot)}
+html[data-ui=pc] #ui .pcscr .pcgrid .ctrlcard{background:linear-gradient(135deg,rgba(27,30,40,.94),rgba(13,15,21,.94));border:1px solid transparent;border-radius:8px}
+html[data-ui=pc] #ui .pcscr .pcgrid .ctrlcard.on{background:linear-gradient(rgba(255,106,42,.14),rgba(255,106,42,.14)),linear-gradient(135deg,rgba(27,30,40,.94),rgba(13,15,21,.94));border-color:var(--hot)}
+html[data-ui=lp] #ui .pcscr .pcpage{max-width:680px!important;width:100%}
+html[data-ui=pp] #ui .pcscr .pcgrid{gap:10px}
+html[data-ui=pp] #ui .pcscr .pcgrid .ctrlcard{display:grid!important;grid-template-columns:96px 1fr;grid-template-areas:'i b' 'i s';align-items:center;gap:4px 14px!important;padding:14px 16px!important;text-align:left}
+html[data-ui=pp] #ui .pcscr .pcgrid .ctrlcard svg{grid-area:i;width:96px}
+html[data-ui=pp] #ui .pcscr .pcgrid .ctrlcard b{grid-area:b;align-self:end;min-width:0;font-size:16px!important}
+html[data-ui=pp] #ui .pcscr .pcgrid .ctrlcard span{grid-area:s;align-self:start;font-size:13px!important;padding-right:0!important}
+</style><style id=v128>#h-pop .plate2 .pgoal{display:block;font-style:normal;font-size:.62em;color:#7a5a3a;margin-top:4px;text-align:left}#h-pop.on.st{animation-duration:2.5s}</style><script>document.addEventListener('animationend',function(e){var t=e.target;if(t&&t.id==='h-pop')t.classList.remove('on','st')},true)</script><script>document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;var b=document.querySelector('#ui .pcscr .bar .back');if(b){e.preventDefault();e.stopPropagation();b.click()}},true)</script><script>
 (function(){
 if(window.name!=='luori-ed2')return;
 var MOVES={},TEXTS={},edit=false,cur=null,curs=[],drag=null;
