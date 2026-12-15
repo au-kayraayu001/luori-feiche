@@ -6896,7 +6896,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
         '<div class="panel opt"><div><b>阴影</b><span>游戏卡顿时可以关掉</span></div>' + seg('gfx', [[1, '开'], [0, '关']]) + '</div>' +
         '<div class="panel opt"><div><b>全屏</b></div><button class="btn sm" data-a="full">切换</button></div>' +
         (settingsFrom === 'pause' ? '' : '<div class="panel opt"><div><b>清除进度</b><span>' + (confirmReset ? '会删除所有成绩、奖牌、车辆和金币。' : '从零开始重新挑战锦标赛') + '</span></div>' + (confirmReset ? '<button class="btn sm" data-a="noerase">保留</button><button class="btn sm" style="background:var(--bad);border-color:var(--bad);color:#2a0606" data-a="erase">清除</button>' : '<button class="btn sm" data-a="askerase">清除</button>') + '</div>') +
-        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.6<span class="gsrc">本作改编自 Matheus 在 Cinevva 发布的 <a href="https://app.cinevva.com/arcade/dustline-rally-2" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
+        '<p class="note" style="padding:6px 14px">每跑完一个赛段，进度会存在这个浏览器里' + (Save.cloud && Save.cloud.on ? '，也会存到你的 Claude 账号，换设备也能接着玩。' : '。') + '</p><p class="note gver">落日飞车（阿鱼版）v1.2.7<span class="gsrc">本作改编自 @bye 的 <a href="https://claude.ai/artifact/LBxDPoTQBmTgztAWUWUQBp" target="_blank" rel="noopener">Dustline Rally</a></span></p></div></div></section>';
     },
     guide(from) {
       guideFrom = from === 'pause' ? 'pause' : 'title';
@@ -6952,7 +6952,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     },
     pause() {
       const st = G.W.stage;
-      return '<section class="screen"><div class="panel dlg"><button class="phx" data-a="resume" aria-label="关闭">×</button><span class="pix" style="color:var(--hot)">第 ' + (st.si + 1) + ' 段 · ' + st.name + '</span><h2>已暂停</h2><button class="rshare pshare" data-a="poster"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>分享</button><button class="btn go" data-a="resume">继续</button><div class="prow"><button class="btn" data-a="carcard" data-v="pause">我的座驾</button><button class="btn" data-a="poster">分享游戏</button></div>' + (G.practice ? '<button class="btn tutleave" data-a="tutleave">结束练习，开始正式比赛</button>' : '') + '<button class="btn" data-a="carreset">车卡住了？复位</button><button class="btn" data-a="guide" data-v="pause">不懂玩法？问阿鱼</button><button class="btn" data-a="restart">重跑本段</button><button class="btn" data-a="settings" data-v="pause">设置</button>' + (touchMode ? '<button class="btn" data-a="pctrl">更换操作模式</button><button class="btn" data-a="ctledit">调整按键位置</button>' : '') + '<button class="btn" data-a="quit">退出赛段</button></div></section>';
+      return '<section class="screen"><div class="panel dlg"><button class="phx" data-a="resume" aria-label="关闭">×</button><span class="pix" style="color:var(--hot)">第 ' + (st.si + 1) + ' 段 · ' + st.name + '</span><h2>已暂停</h2><button class="rshare pshare" data-a="poster"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>分享</button>' + pauseBody2() + '</div></section>';
     },
     pctrl() {
       const cur = set().ctrl || 'wheel';
@@ -7013,18 +7013,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     addEventListener('resize', () => { if (!o.hidden) tutPlace(); });
     return o;
   }
-  function tutSteps() {
-    const s = set(), m = s.ctrl || 'wheel', auto = s.auto == null ? touchMode : !!s.auto, L = [];
-    if (m === 'wheel') L.push(['#t-wheel', '左手按住方向盘，左右拖就是转向。拖多少，转多少～']);
-    else if (m === 'half') L.push(['#t-zl,#t-zr', '按住屏幕左半边往左转，右半边往右转。']);
-    else L.push([null, '把手机当方向盘，左右歪一歪就是转向。']);
-    L.push(auto ? ['#t-gas', '写着「自动」的是油门，我帮你踩着，你只管看路～长按它可以关掉自动。'] : ['#t-gas', '右下角是油门，按住就走。长按可以打开自动油门。']);
-    L.push(['#t-brake', '弯太急就按「减速」。车停下再按住，就变成倒车。']);
-    L.push(['#t-hb', '转大弯前点一下「漂移」，车尾就甩过去了。']);
-    L.push(['#h-notes', '比赛时屏幕上方会出现卡片，是我帮你看的弯：数字越小越急，1 最急。看到「发夹」一定早点减速！', 0, '<div class="gcards">' + pn('4', '右') + pn('2', '左', 1) + pn('发夹', '左', 1) + '</div>']);
-    L.push(['#h-pause', '开飞了别慌，点这里暂停，里面有「复位」。']);
-    L.push([null, '好啦，剩下的路你自己开，到终点就算练完～', 1]);
-    return L;
+  function tutSteps() { const s = set(), m = s.ctrl || 'wheel', auto = s.auto == null ? touchMode : !!s.auto, L = []; if (m === 'wheel') L.push(['#t-wheel', '按住左下角的方向盘，往左或往右拖一下试试～', 0, '', 'steer']); else if (m === 'half') L.push(['#t-zl,#t-zr', '按住屏幕左半边或右半边试试，这就是转向～', 0, '', 'steer']); else L.push([null, '把手机当方向盘，左右歪一歪就是转向。']); L.push(['#t-brake', '弯太急就按这个键减速（车停下时它会变成倒车）。现在按一下试试～', 0, '', 'brake']); L.push(auto ? ['#t-gas', '写着「自动」的是油门，我帮你踩着。你只管转向和减速，开到终点就算练完！', 1] : ['#t-gas', '右下角是油门，按住就走。开到终点就算练完！', 1]); return L;
   }
   function tutRect(sel) {
     if (!sel) return null; let r = null;
@@ -7041,6 +7030,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     const low = r && (r.t + r.b) / 2 > innerHeight / 2;
     box.classList.toggle('top', !!low);
   }
+  let tutDoOff = null; function tutDo(st) { const o = tutEl(); if (tutDoOff) { tutDoOff(); tutDoOff = null; } const k = st[4], nx = o.querySelector('.tnext'); o.classList.toggle('doit', !!k); nx.hidden = !!k; if (!k) return; const sel = k === 'brake' ? '#t-brake' : (st[0] || ''); const els = [...document.querySelectorAll(sel)]; let x0 = null, done = false; const ok = () => { if (done) return; done = true; U.haptic(20); o.querySelector('.ttext').textContent = '很好！就是这样～'; setTimeout(() => { if (tutDoOff) { tutDoOff(); tutDoOff = null; } o.classList.remove('doit'); nx.hidden = false; tutAdvance(); }, 800); }; const dn = (e) => { if (sel === '#t-wheel') x0 = e.clientX; else ok(); }; const mv = (e) => { if (x0 != null && Math.abs(e.clientX - x0) > 12) ok(); }; const up = () => { x0 = null; }; els.forEach(el => el.addEventListener('pointerdown', dn)); addEventListener('pointermove', mv); addEventListener('pointerup', up); tutDoOff = () => { els.forEach(el => el.removeEventListener('pointerdown', dn)); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; }
   function tutShow() {
     const o = tutEl(), P = G.practice, st = P.steps[P.step];
     o.hidden = false; o.querySelector('.face').src = st[2] ? AYU_FACE.happy : AYU_FACE.smile || AYU_FACE.happy;
@@ -7048,9 +7038,9 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     o.querySelector('.tnum').textContent = (P.step + 1) + ' / ' + P.steps.length;
     o.querySelector('.tnext').textContent = st[2] ? '出发！' : '下一步';
     o.querySelector('.tskip').hidden = false; o.querySelector('.tnum').hidden = false;
-    tutPlace();
+    tutPlace(); tutDo(st);
   }
-  function tutHide() { const o = document.getElementById('tut'); if (o) o.hidden = true; }
+  function tutHide() { const o = document.getElementById('tut'); if (o) { o.hidden = true; o.classList.remove('doit'); } if (tutDoOff) { tutDoOff(); tutDoOff = null; } }
   function tutAdvance() {
     const P = G.practice; if (!P) return tutHide();
     if (P.fin) { const nx = P.next; G.practice = null; tutHide(); show('brief', nx || STAGES[0].id); return; }
@@ -7198,8 +7188,8 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       case 'pvretry': Audio2.click(); AFTER.poster(); break;
       case 'pvpick': Audio2.click(); set().pbg = v; Save.store(); AFTER.poster(); break;
       case 'go': Save.d.seen.help = 1; Save.store(); show('brief', v); break;
-      case 'start': Audio2.click(); if (matchMedia('(pointer:coarse)').matches && innerHeight > innerWidth && !G.skipLand) askLandscape(v); else startStage(v); break;
-      case 'resume': resume(); break;
+      case 'start': Audio2.click(); startStage(v); break;
+      case 'resume': resume(); break; case 'pdiffn': { Audio2.click(); const o = ['easy', 'mid', 'pro'], n = o[(o.indexOf(set().diff || 'easy') + 1) % 3]; set().diff = n; Save.store(); show('pause'); toast('难度：' + ({ easy: '新手', mid: '进阶', pro: '高手' })[n] + '，马上生效'); break; } case 'pdiff': Audio2.click(); set().diff = v; Save.store(); show('pause'); toast('难度：' + ({ easy: '新手', mid: '进阶', pro: '高手' })[v] + '，马上生效'); break;
       case 'pause': if (settingsFrom === 'pause') { show('pause'); } break;
       case 'restart': if (G.practice) G._tutStart = 1; startStage(G.W.stage.id); break;
       case 'quit': show('rally', G.W.stage.ci); break;
@@ -7365,9 +7355,32 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
       c.fillStyle = '#ff5a1f'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(inf.ox + (car.x - inf.m.x0) * inf.sc, inf.oy + (car.y - inf.m.y0) * inf.sc, 3.5, 0, TAU); c.fill(); c.stroke();
     }
     // results after a breath
-    if (run.state === 'done' && results && run.doneT > 1.7 && screen === '') { show('results', results); if (results.medal) Audio2.medal(results.medal); }
+    if (run.state === 'done' && results && run.doneT > 1.7 && screen === '') { show('results', results); try { if (touchMode && innerWidth > innerHeight && !localStorage.getItem('luori_porthint')) { localStorage.setItem('luori_porthint', '1'); setTimeout(() => toast('其实也可以竖屏玩哦：比赛时右上角的按钮随时切换', 1, 4.5), 900); } } catch (x) {} if (results.medal) Audio2.medal(results.medal); }
   };
-  U.count = (n) => { hudCar(); if (n === 0 && !G.attract && G.W) finishConfetti(G.W.track.startI); const e = $('h-count'); e.hidden = false; e.textContent = n === 0 ? 'GO' : n; e.className = n === 0 ? 'go pop' : 'pop'; void e.offsetWidth; countT = n === 0 ? 0.9 : 1.2; };
+  function pauseBody() { const d = set().diff || 'easy', DN = { easy: '新手', mid: '进阶', pro: '高手' }; const B = (a, t, v, c) => '<button class="btn' + (c ? ' ' + c : '') + '" data-a="' + a + '"' + (v ? ' data-v="' + v + '"' : '') + '>' + t + '</button>'; let g = B('carcard', '我的座驾', 'pause') + '<button class="btn pdbtn" data-a="pdiffn">游戏难度<span class="pdv">' + DN[d] + '</span></button>'; if (touchMode) g += B('ctledit', '调整按键') + B('pctrl', '操作模式'); g += B('carreset', '卡住复位') + B('guide', '不懂玩法', 'pause') + B('restart', '重跑本段') + B('settings', '设置', 'pause'); return (G.practice ? '<button class="btn tutleave" data-a="tutleave">结束练习，开始正式比赛</button>' : '') + '<div class="pgrid">' + g + '</div><div class="pfoot">' + B('quit', '退出比赛') + B('resume', '继续比赛', '', 'go') + '</div>'; }
+  function pauseBody2() {
+    const ui = document.documentElement.dataset.ui, s = set(), DN = { easy: '新手', mid: '进阶', pro: '高手' };
+    const IC = { car: '<path d="M5 15l1.5-5h11L19 15"/><rect x="3" y="15" width="18" height="4" rx="1"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/>', diff: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/>', keys: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 15h8"/>', ctrl: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 4v6M5.5 15.5l5-2.5M18.5 15.5l-5-2.5"/>', reset: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/>', retry: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/><path d="M10 9l5 3-5 3z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>', chev: '<path d="M9 6l6 6-6 6"/>' };
+    const sv = (k, c) => '<svg class="' + (c || 'pi') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC[k] + '</svg>';
+    const IT = { car: ['carcard', '我的座驾', 'pause', 'car'], diff: ['pdiffn', '游戏难度', '', 'diff', DN[s.diff || 'easy']], keys: ['ctledit', '调整按键', '', 'keys'], ctrl: ['pctrl', '操作模式', '', 'ctrl', CTRL_NAMES[s.ctrl || 'wheel']], reset: ['carreset', '卡住复位', '', 'reset'], help: ['guide', '不懂玩法', 'pause', 'help'], retry: ['restart', '重跑本段', '', 'retry'], gear: ['settings', '设置', 'pause', 'gear'] };
+    const at = (it) => ' data-a="' + it[0] + '"' + (it[2] ? ' data-v="' + it[2] + '"' : '');
+    const val = (it) => it[4] ? '<em>' + it[4] + '</em>' : '';
+    let body = '';
+    if (ui === 'pp') {
+      const chip = (k, full) => { const it = IT[k]; return '<button class="pchip' + (full ? ' full' : '') + '"' + at(it) + '>' + sv(it[3]) + '<span>' + it[1] + '</span>' + val(it) + '</button>'; };
+      const grp = (t, inner) => '<div class="pgg"><div class="pgt">' + t + '</div><div class="pgc">' + inner + '</div></div>';
+      body = '<div class="pga">' + grp('车和设置', chip('car') + chip('gear')) + grp('怎么开', chip('diff') + (touchMode ? chip('keys') + chip('ctrl', 1) : '')) + grp('遇到问题', chip('reset') + chip('help') + chip('retry', 1)) + '</div>';
+    } else {
+      const row = (k) => { const it = IT[k]; return '<button class="plrow"' + at(it) + '>' + sv(it[3]) + '<span class="lb">' + it[1] + '</span>' + val(it) + sv('chev', 'pch2') + '</button>'; };
+      const L = touchMode ? ['car', 'diff', 'keys', 'ctrl'] : ['car', 'diff', 'reset'], R = touchMode ? ['reset', 'help', 'retry', 'gear'] : ['help', 'retry', 'gear'];
+      body = '<div class="pgb"><div class="plist">' + L.map(row).join('') + '</div><div class="plist">' + R.map(row).join('') + '</div></div>';
+    }
+    return (G.practice ? '<button class="btn tutleave" data-a="tutleave">结束练习，开始正式比赛</button>' : '') + body + '<div class="pfoot"><button class="btn pquit" data-a="quit">退出比赛</button><button class="btn go" data-a="resume">继续比赛</button></div>';
+  }
+
+  function pdiffRow() { return '<div class="pdiff"><span>难度</span><div class="seg">' + [['easy', '新手'], ['mid', '进阶'], ['pro', '高手']].map(o => '<button data-a="pdiff" data-v="' + o[0] + '" class="' + ((set().diff || 'easy') === o[0] ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div></div>'; }
+  function goalBan(t) { let e = $('goalban'); if (!e) { e = document.createElement('div'); e.id = 'goalban'; document.body.appendChild(e); } e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(goalBan._t); goalBan._t = setTimeout(() => e.classList.remove('on'), 3600); }
+  U.count = (n) => { hudCar(); if (n > 0 && G.run && !G.run._goal && !G.attract && !G.practice && G.W) { G.run._goal = 1; try { goalBan('跑到终点就完成 · ' + fmtTime(medalTimes(G.W.stage)[0]) + ' 内拿铜牌'); } catch (x) {} } if (n === 0 && !G.attract && G.W) finishConfetti(G.W.track.startI); const e = $('h-count'); e.hidden = false; e.textContent = n === 0 ? 'GO' : n; e.className = n === 0 ? 'go pop' : 'pop'; void e.offsetWidth; countT = n === 0 ? 0.9 : 1.2; };
   U.split = (run, i) => {
     const best = Save.d.best[run.W.stage.id], e = $('h-delta'), t = run.splitT[i];
     if (best && best.splits && best.splits[i] != null) { const d = t - best.splits[i]; e.textContent = fmtDelta(d); e.className = d <= 0 ? 'good' : 'bad'; }
@@ -7375,7 +7388,7 @@ const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" fill="none"
     e.hidden = false; deltaT = 3.2;
   };
   U.finish = (run) => { if (G.attract) return; if (G.practice) { finishConfetti(); Audio2.cheer(1.2); results = null; $('h-notes').innerHTML = ''; noteKey = ''; setTimeout(tutFinish, 1400); return; } if (!Save.d.seen.keys && !touchMode) { Save.d.seen.keys = 1; Save.store(); } finishConfetti(); Audio2.cheer(1.2); results = bankRun(run); $('h-notes').innerHTML = ''; noteKey = '';  Audio2.call([results.medal === 3 ? 'done_gold' : results.newBest && results.prev != null ? 'done_best' : results.medal === 2 ? 'done_silver' : results.medal === 1 ? 'done_bronze' : 'done_ok']); };
-  function toast(t, big) { const e = $('toast'); e.classList.toggle('big', !!big); e.textContent = t; e.classList.add('on'); toastT = 1.8; }
+  function toast(t, big, dur) { const e = $('toast'); e.classList.toggle('big', !!big); e.textContent = t; e.classList.add('on'); toastT = dur || 1.8; }
   U.toast = toast;
   U.haptic = (ms) => { if (set().vib && touchMode && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(ms); } catch (e) { /* no haptics */ } } };
   U.loading = (p, t) => { $('l-bar').style.width = Math.round(p * 100) + '%'; $('l-text').textContent = t; };
@@ -10285,6 +10298,43 @@ function tick(){var sh=document.querySelector('#s-title .tshare');if(!sh)return;
  g.classList.toggle('off',!!(sn&&sn.classList.contains('off')));}
 window.luoriTgrp=tick;setInterval(tick,300);addEventListener('resize',tick);tick();
 })();
+</script><style id=landfirstc>#landask{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;background:rgba(8,9,14,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);font-family:var(--body)}
+#landask .card{width:300px;box-sizing:border-box;background:rgba(27,30,40,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 20px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff}
+#landask svg{width:64px;height:64px;color:#f3f0e6;margin-bottom:6px}
+#landask .t{font:900 22px/1.2 var(--disp)}
+#landask .s{margin-top:6px;font:500 13px/1.45 var(--body);color:#9ba1ae}
+#landask button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#landask .b1{margin-top:16px;width:100%;height:48px;border-radius:8px;background:#ff5a1f;display:flex;align-items:center;justify-content:center;font:800 17px/1 var(--disp)}
+#landask .b2{margin-top:10px;padding:6px 12px;font:500 13px/1 var(--body);color:#9ba1ae;text-decoration:underline;text-underline-offset:3px}
+</style><script>/* v1.2.7 手机竖着打开：先推荐横屏（大按钮），竖屏是一行小字；记住选择 */
+(function(){
+  var K='luori_orient';
+  var Q=new URLSearchParams(location.search);
+  var inLand=Q.get('land')==='1'&&window.parent!==window;
+  function get(){try{return localStorage.getItem(K)}catch(e){return null}}
+  function put(v){try{localStorage.setItem(K,v)}catch(e){}}
+  if(inLand)return;
+  // 切到横屏 / 回到竖屏时记下来
+  addEventListener('message',function(e){if(e.data&&e.data.luori==='port')put('port')});
+  function wrap(){if(window.luoriLand&&!window.luoriLand._w){var o=window.luoriLand;window.luoriLand=function(){put('land');return o.apply(this,arguments)};window.luoriLand._w=1}}
+  wrap();document.addEventListener('DOMContentLoaded',wrap);
+  var phone=matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<600;
+  if(!phone||innerWidth>innerHeight||Q.get('go')||Q.get('prac')!=null)return;
+  var pick=get();
+  if(pick==='port')return;
+  window.__luoriHoldSnd=1;
+  function goLand(){wrap();if(window.luoriLand)window.luoriLand('',null)}
+  function card(){
+    if(document.getElementById('landask'))return;
+    var d=document.createElement('div');d.id='landask';
+    d.innerHTML='<div class="card"><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="40" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="12" y="34" width="40" height="24" rx="4" fill="none" stroke="#ff5a1f" stroke-width="3"/><path d="M50 14a14 14 0 0 1 6 14" fill="none" stroke="#ff5a1f" stroke-width="3"/><path d="M52 26l4 3 2-5" fill="none" stroke="#ff5a1f" stroke-width="3"/></svg><div class="t">横过来玩更好开</div><div class="s">把手机横过来拿就行，不用开自动旋转</div><button class="b1" type="button">横屏开始</button><button class="b2" type="button">竖屏玩</button></div>';
+    d.querySelector('.b1').addEventListener('click',function(e){e.stopPropagation();d.remove();goLand()});
+    d.querySelector('.b2').addEventListener('click',function(e){e.stopPropagation();put('port');d.remove();window.__luoriHoldSnd=0;if(window.luoriSndAsk)window.luoriSndAsk()});
+    document.body.appendChild(d);
+  }
+  function ready(){if(!document.getElementById('s-title'))return false;if(pick==='land')goLand();else card();return true}
+  if(!ready()){var mo=new MutationObserver(function(){if(ready())mo.disconnect()});mo.observe(document.documentElement,{childList:true,subtree:true})}
+})();
 </script><style id=sndaskc>#sndask{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(8,9,14,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);font-family:var(--body)}
 #sndask .card{width:300px;box-sizing:border-box;background:rgba(27,30,40,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:20px}
 #sndask .t{font:900 22px/1.2 var(--disp);color:#fff}
@@ -10321,7 +10371,7 @@ html[data-ui=pc] #sndask .b2{background:rgba(255,255,255,.1)}
     if(d){d.remove();d=null}
   }
   function open(){
-    if(d)return;var t=document.getElementById('s-title');if(!t)return;
+    if(d||window.__luoriHoldSnd||document.getElementById('landfr'))return;var t=document.getElementById('s-title');if(!t)return;
     d=document.createElement('div');d.id='sndask';
     d.innerHTML='<div class="card"><div class="t">要开声音玩吗？</div><div class="s">有音乐和引擎声，首页右上角随时能改</div><div class="bt"><button class="b1" type="button">'+spk+'开声音</button><button class="b2" type="button">'+mute+'静音玩</button></div></div>';
     d.querySelector('.b1').addEventListener('click',function(e){e.stopPropagation();pick(false)});
@@ -10329,10 +10379,51 @@ html[data-ui=pc] #sndask .b2{background:rgba(255,255,255,.1)}
     document.body.appendChild(d);
   }
   var mo=new MutationObserver(function(){try{if(localStorage.getItem(K)){mo.disconnect();return}}catch(e){}if(document.getElementById('s-title'))open()});
+  window.luoriSndAsk=open;
   mo.observe(document.documentElement,{childList:true,subtree:true});
   if(document.getElementById('s-title'))open();
 })();
-</script><style id=gasautoc>#touch.autoon #t-gas{background:rgba(255,90,31,.42)!important;border-color:#ffb27a!important;box-shadow:0 0 0 2px rgba(255,178,122,.55),0 0 14px rgba(255,90,31,.45)!important}#touch.autoon #t-gas span{color:#fff;font-weight:800}</style><script>
+</script><style id=gasautoc>#touch.autoon #t-gas{background:rgba(255,90,31,.42)!important;border-color:#ffb27a!important;box-shadow:0 0 0 2px rgba(255,178,122,.55),0 0 14px rgba(255,90,31,.45)!important}#touch.autoon #t-gas span{color:#fff;font-weight:800}</style><style id=v127c>#tut.doit{pointer-events:none}#tut.doit .tbox{pointer-events:auto}#goalban{position:fixed;left:50%;top:50%;transform:translate(-50%,-8px);z-index:60;opacity:0;pointer-events:none;padding:10px 18px;border-radius:10px;background:rgba(13,15,21,.8);color:#fff;font:800 18px/1.3 var(--disp);white-space:nowrap;transition:opacity .25s,transform .25s}#goalban.on{opacity:1;transform:translate(-50%,0)}html[data-ui=lp] #goalban{top:76%}html[data-ui=pc] #goalban{top:57%;font-size:26px;padding:14px 26px}.pdiff{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0}.pdiff>span{color:var(--mute);font-size:14px;white-space:nowrap}.pdiff .seg{display:flex}html[data-ui=lp] .prow .pdiff{flex:1;margin:0;justify-content:center;gap:8px}html[data-ui=lp] .prow .pdiff .seg button{min-height:34px;padding:4px 10px}html[data-ui=pc] #ui .pdiff>span{font-size:16px!important}html[data-ui=pc] #ui .pdiff .seg button{font-size:16px!important;min-height:40px!important;min-width:72px!important}</style><script>/* v1.2.7 前几局：第一次遇到时，提示路书、漂移、复位（每条只提示一次，存本机） */
+(function(){
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  var K='luori_hint_';
+  function seen(k){try{return localStorage.getItem(K+k)}catch(e){return 1}}
+  function mark(k){try{localStorage.setItem(K+k,'1')}catch(e){}}
+  var slow=0;
+  setInterval(function(){try{
+    if(G.attract||G.practice||G.state!=='race'||!G.run||G.run.state!=='run'){slow=0;return}
+    var n=document.getElementById('h-notes'),nt=(n&&n.offsetParent!==null)?n.textContent:'';
+    if(nt&&!seen('notes')){mark('notes');U.toast('上面的卡片是路书：数字越小，弯越急',1,3.5);return}
+    if(nt&&nt.indexOf('发夹')>=0&&!seen('drift')){mark('drift');U.toast('发夹弯前点一下「漂移」，车尾就甩过去了',1,3.5);return}
+    if(G.run.t>5&&G.run.car.speed<3){slow+=0.5;if(slow>=3&&!seen('reset')){mark('reset');U.toast('车卡住了？点左上角暂停，里面有「复位」',1,3.5)}}else slow=0;
+  }catch(e){}},500);
+})();
+</script><style id=pfootc>#ui .panel.dlg .pdiff{grid-column:1/-1}#ui .panel.dlg .pfoot{grid-column:1/-1;display:flex;gap:10px;margin-top:6px!important}#ui .panel.dlg .pfoot>.btn{flex:1 1 0;margin:0!important}html[data-ui=lp] #ui .panel.dlg .pfoot,html[data-ui=pc] #ui .panel.dlg .pfoot{gap:12px}#ui .panel.dlg .pfoot>.btn{translate:none!important;transform:none!important;position:relative!important;top:auto!important;left:auto!important;align-self:stretch}#ui .panel.dlg .pfoot>.btn:focus-visible{outline-offset:-3px}html[data-ui] #ui .panel.dlg .pfoot>.btn.go,html[data-ui] #ui .panel.dlg .pfoot>.btn{margin:0!important}html[data-ui=pc] #ui .panel.dlg .pdiff>span{font-size:20px!important}html[data-ui=pc] #ui .panel.dlg .pdiff .seg button{font-size:20px!important;min-height:48px!important;min-width:96px!important}</style><style id=pgridc>#ui .panel.dlg .pgrid{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px}html[data-ui=lp] #ui .panel.dlg .pgrid,html[data-ui=pc] #ui .panel.dlg .pgrid{gap:12px}#ui .panel.dlg .pgrid>.btn{margin:0!important;min-width:0;white-space:nowrap}#ui .panel.dlg .tutleave{grid-column:1/-1}#ui .panel.dlg .pdbtn .pdv{margin-left:6px;color:#ff7a3d;font-weight:800}html[data-ui=pp] body #ui > section.screen > div.panel.dlg:has(.pgrid):not(#_a):not(#_b):not(#_c){translate:none!important}</style><style id=pause2c>#ui .panel.dlg .pga,#ui .panel.dlg .pgb{grid-column:1/-1}
+#ui .panel.dlg .pga{display:flex;flex-direction:column;gap:12px}
+#ui .panel.dlg .pgt{font-size:12px;color:#9ba1ae;margin:0 0 6px 2px;letter-spacing:.05em}
+#ui .panel.dlg .pgc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ui .panel.dlg .pchip{all:unset;box-sizing:border-box;cursor:pointer;height:40px;border-radius:20px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;gap:6px;font:700 14px/1 var(--body);color:#f3f0e6;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+#ui .panel.dlg .pchip.full{grid-column:1/-1}
+#ui .panel.dlg .pchip:active{background:rgba(255,255,255,.16)}
+#ui .panel.dlg .pchip em,#ui .panel.dlg .plrow em{font-style:normal;color:#ff7a3d;font-weight:800}
+#ui .panel.dlg .pi{width:18px;height:18px;flex:none}
+#ui .panel.dlg .pgb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ui .panel.dlg .plist{border-radius:10px;background:rgba(255,255,255,.04);overflow:hidden;display:flex;flex-direction:column}
+#ui .panel.dlg .plrow{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;font:600 15px/1 var(--body);color:#f3f0e6;-webkit-tap-highlight-color:transparent}
+#ui .panel.dlg .plrow+.plrow{border-top:1px solid rgba(255,255,255,.07)}
+#ui .panel.dlg .plrow:hover,#ui .panel.dlg .plrow:active{background:rgba(255,255,255,.07)}
+#ui .panel.dlg .plrow .pi{color:#9ba1ae}
+#ui .panel.dlg .plrow .lb{flex:1;text-align:left}
+#ui .panel.dlg .plrow em{font-size:14px}
+#ui .panel.dlg .pch2{width:16px;height:16px;flex:none;color:#5d6270}
+html[data-ui] #ui .panel.dlg .pfoot>.btn.pquit{flex:1 1 0;background:transparent!important;border:1px solid rgba(255,255,255,.16)!important;color:#c9ccd4!important}
+html[data-ui] #ui .panel.dlg .pfoot>.btn.go{flex:1.6 1 0}
+html[data-ui=pc] #ui .panel.dlg:has(.pgb){width:720px!important;max-width:calc(100vw - 144px)!important}
+html[data-ui=pc] #ui .panel.dlg .plrow{height:60px;font-size:20px;padding:0 18px;gap:12px}
+html[data-ui=pc] #ui .panel.dlg .plrow em{font-size:18px}
+html[data-ui=pc] #ui .panel.dlg .plrow .pi{width:24px;height:24px}
+html[data-ui=pc] #ui .panel.dlg .pgb{gap:12px}
+</style><script>
 (function(){
 if(window.name!=='luori-ed2')return;
 var MOVES={},TEXTS={},edit=false,cur=null,curs=[],drag=null;
